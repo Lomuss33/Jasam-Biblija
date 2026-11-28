@@ -1,3 +1,5 @@
+import { batchQueryForBook, filterLibraryBooks } from './library-state.mjs';
+
 const states = {
   saved_private: 'Privatna kopija spremljena',
   online_reading: 'Online čitanje',
@@ -21,7 +23,6 @@ function external(url, text) {
   } catch { return element('span', 'Nevažeća poveznica'); }
   return a;
 }
-const normal = text => text.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('hr');
 let dataPromise;
 export async function renderCollection(main) {
   const page = element('div'); main.replaceChildren(page);
@@ -67,9 +68,7 @@ export async function renderCollection(main) {
   const count = element('p', '', 'caption'); count.setAttribute('role', 'status'); page.append(count);
   const list = element('div', undefined, 'collection-list'); page.append(list);
   function renderBooks() {
-    const query = normal(search.value.trim());
-    const shown = books.filter(book => (!groups.value || book.group === groups.value) && (!status.value || book.status === status.value)
-      && normal(`${book.request} ${book.group} ${book.findings.map(f => `${f.translator || ''} ${f.edition_title}`).join(' ')}`).includes(query));
+    const shown = filterLibraryBooks(books, { query: search.value, group: groups.value, status: status.value });
     count.textContent = `${shown.length} od ${books.length} stavki · naslovi i atribucije iz tvog popisa; nalazi provjereni 14. 11. 2026.`;
     list.replaceChildren();
     if (!shown.length) { list.append(element('p', 'Nema rezultata za odabrane uvjete. Pokušaj promijeniti pretragu ili filtre.')); return; }
@@ -99,8 +98,8 @@ export async function renderCollection(main) {
           leadBody.replaceChildren(element('p', 'Rezultati su skupni za četiri upita. Mogu biti nepovezani, na drugom jeziku ili s nepotvrđenim pravima. Nisu preporuke za preuzimanje.'));
           const seen = new Set();
           for (const batch of batches) {
-            const query = batch.queries[batch.book_ids.indexOf(book.id)];
-            leadBody.append(element('p', `Upit: ${query}`, 'caption'));
+            const query = batchQueryForBook(batch, book.id);
+            if (query) leadBody.append(element('p', `Upit: ${query}`, 'caption'));
             for (const lead of batch.leads) {
               if (seen.has(lead.url)) continue; seen.add(lead.url);
               leadBody.append(external(lead.url, lead.title));

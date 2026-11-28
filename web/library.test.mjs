@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { batchQueryForBook, filterLibraryBooks, normalizeLibraryText } from '../web/library-state.mjs';
 const json = async file => JSON.parse(await readFile(new URL(`../library/${file}`, import.meta.url), 'utf8'));
 
 test('every requested title and attribution remains separate, with honest discovery state', async () => {
@@ -98,4 +99,22 @@ test('publisher previews and failed downloads do not become saved whole works', 
   const attempts = await json('research/batch-03-acquisition.json');
   assert.equal(attempts.find(r => r.id === 'yoga-kotarac').error, 'ERR_TLS_CERT_ALTNAME_INVALID');
   assert.equal(attempts.find(r => r.id === 'upanisade-sample').purpose, 'publisher_preview_metadata_and_contents_only');
+});
+
+test('library search folds Croatian đ/Đ and combines group, status, and translator filters', async () => {
+  assert.equal(normalizeLibraryText('Đakovo Evanđelje Čedomil'), 'dakovo evandelje cedomil');
+  const catalog = await json('catalog.json');
+  const gospels = filterLibraryBooks(catalog.books, { query: 'evandelje' });
+  assert.ok(gospels.some(b => b.id === 'book-018'), 'Expected Evanđelje po Tomi to match plain-d query');
+  const editors = filterLibraryBooks(catalog.books, { query: 'priredivaci' });
+  assert.ok(editors.some(b => b.id === 'book-011'), 'Expected priređivači to match plain-d query');
+  const veljacic = filterLibraryBooks(catalog.books, { query: 'cedomil veljacic', status: 'saved_private' });
+  assert.equal(veljacic.length, 1);
+  assert.equal(veljacic[0].id, 'book-067');
+  const grouped = filterLibraryBooks(catalog.books, { group: catalog.books[0].group, query: '   ' });
+  assert.ok(grouped.length > 0 && grouped.every(b => b.group === catalog.books[0].group));
+
+  assert.equal(batchQueryForBook({ book_ids: ['book-018', 'book-019'], queries: ['q1', 'q2'] }, 'book-019'), 'q2');
+  assert.equal(batchQueryForBook({ book_ids: ['book-018'], queries: ['q1'] }, 'book-999'), null);
+  assert.equal(batchQueryForBook({ book_ids: ['book-018', 'book-019'], queries: ['q1'] }, 'book-019'), null);
 });
