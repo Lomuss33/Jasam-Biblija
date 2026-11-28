@@ -1,3 +1,25 @@
+## Bounded John 9 exact-edition and source-readiness plan — 2026-11-28
+
+Authored `docs/sources/JOHN_9_SOURCE_READINESS_PLAN.md` from existing
+repository evidence only (`sources/registry.yaml`, `sources/lock.json`,
+`sources/assessments/crosswire-srkdijekav.json`, `docs/RIGHTS_POLICY.md`,
+`docs/JOHN_9_READING_DESK_PILOT.md`, and `docs/sources/` research notes).
+Recorded exact remaining metadata, leaf/page-locator, attribution,
+versification, adapter, and `DE` rights gaps for all five candidates across
+the seven John 9 pilot destinations. Linked the plan from
+`docs/JOHN_9_READING_DESK_PILOT.md` and `NEXT_STEPS.md`. No source text was
+invented or acquired, no rights gate or approval changed, and scope remains
+`GEN, MAT, MRK, LUK, JHN`.
+
+Actual checks on branch `feat/issue-4-john9-readiness`:
+
+- Verified all local Markdown links, Latin-authored text (no Cyrillic/Greek or
+  disallowed scripts), protected literals (`svjet`, `vrjeme`, `covik`, `razumit`),
+  and zero trailing whitespace across the touched documentation files.
+- `.venv/bin/python -m jeb sources audit`: confirmed `admitted_count: 0`.
+- `.venv/bin/python -m ruff check src tests`, `.venv/bin/python -m ruff format --check src tests`,
+  `.venv/bin/python -m jeb validate --stage schemas`, and `git diff --check`: passed.
+
 ## Project icon — 2026-11-24
 
 Added an original book-and-cross identity in `assets/brand/`, with a root
