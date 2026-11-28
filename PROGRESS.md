@@ -1,3 +1,25 @@
+## Refresh stale synthetic fixture hashes and CI workflow — 2026-11-28
+
+Updated `.github/workflows/ci.yml`, `docs/REVIEW_ASSISTANCE.md`,
+`docs/NARRATIVE_REVIEW.md` and the four committed synthetic response fixtures
+(`reports/review-assistance-synthetic-response.json`,
+`reports/passage-research-synthetic-response.json`,
+`reports/annotation-synthetic-response.json`,
+`reports/narrative-synthetic-response.json`) after the `docs/EDITORIAL_POLICY.md`
+update in commit `c0fd37e` shifted the computed `policy_hash()`. Only the packet
+and proposal SHA-256 bindings (`packet_sha256`, `proposal_id`, `proposal_sha256`)
+and CI workflow parameters were refreshed; synthetic segment texts, flags,
+rationales, limitations and unreviewed state (`approval_authority: none`) remain
+unchanged. Offline checks after edits: `.venv/bin/python -m ruff check src
+tests` (passed), `.venv/bin/python -m ruff format --check src tests` (75 files
+already formatted), `.venv/bin/python -m jeb validate --stage schemas` (`62`
+valid), `.venv/bin/python -m unittest discover -s tests -v` (`Ran 439 tests in
+144.196s`, `OK (skipped=7)`), all subsequent non-`pip` smoke steps in
+`.github/workflows/ci.yml` (`review assist`, `knowledge`, `narrative`, `archive`),
+and `npm run test:web` (`17/17` passed). (`pip install`/`pip wheel` steps were
+skipped locally because host `.venv` uses Python 3.15.2 vs `Requires-Python
+>=3.13,<3.14` tested in CI on Python 3.13.)
+
 ## Project icon — 2026-11-24
 
 Added an original book-and-cross identity in `assets/brand/`, with a root
