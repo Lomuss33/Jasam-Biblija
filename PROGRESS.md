@@ -1,6 +1,9 @@
 ## Refresh stale synthetic fixture hashes and CI workflow — 2026-11-28
 
-Updated `.github/workflows/ci.yml`, `docs/REVIEW_ASSISTANCE.md`,
+Updated `.github/workflows/ci.yml` (including bumping `timeout-minutes` from `10`
+to `25` after `validate (ubuntu-latest)` passed on `f1a3bef` while
+`validate (windows-latest)` was cancelled at the 10-minute timeout inside the
+439-test suite), `docs/REVIEW_ASSISTANCE.md`,
 `docs/NARRATIVE_REVIEW.md` and the four committed synthetic response fixtures
 (`reports/review-assistance-synthetic-response.json`,
 `reports/passage-research-synthetic-response.json`,
