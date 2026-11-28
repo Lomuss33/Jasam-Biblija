@@ -237,7 +237,9 @@ def candidate_context(
     """Inspect one candidate's bounded literal context from a retained synthetic projection."""
     require(synthetic, "Candidate context inspection requires --synthetic")
     require(
-        isinstance(candidate_id, str) and 1 <= len(candidate_id.strip()) <= 200,
+        isinstance(candidate_id, str)
+        and candidate_id == candidate_id.strip()
+        and 1 <= len(candidate_id) <= 200,
         "Invalid candidate ID",
     )
     require(

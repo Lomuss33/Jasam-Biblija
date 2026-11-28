@@ -408,6 +408,17 @@ class HistoricalProjectionTests(unittest.TestCase):
         )
         self.assertEqual((zero["prefix"], zero["exact"], zero["suffix"]), ("", "Luma", ""))
 
+        clamped = candidate_context(
+            self.workspace, cache_hash, target["id"], context_chars=200, synthetic=True
+        )
+        self.assertEqual(clamped["context_start"], 0)
+        self.assertEqual(clamped["context_end"], len(raw.decode()))
+        self.assertEqual(clamped["prefix"] + clamped["exact"] + clamped["suffix"], raw.decode())
+
+        for bad_id in ("", " ", f" {target['id']}", "x" * 201):
+            with self.assertRaises(JebError):
+                candidate_context(self.workspace, cache_hash, bad_id, synthetic=True)
+
         cli = subprocess.run(
             [
                 sys.executable,
