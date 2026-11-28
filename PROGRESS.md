@@ -1,3 +1,26 @@
+## Diacritic-folded Documents and Knowledge Bank search (Issue #17) — 2026-11-28
+
+Added Croatian/Bosnian diacritic folding (including `đ`/`Đ` -> `d`) to the
+Documents (`#library`) and Knowledge Bank (`/api/bank/search`) search paths:
+
+- `web/app-state.mjs`: Extracted pure `normalizeFoldedText()` and
+  `filterDocuments()` helpers folding NFD combining marks and `[đĐ]`.
+- `web/app.js`: Updated `setupSearch()` to filter documents via
+  `filterDocuments()` and show `Pretražujem…` while fetching uncached docs.
+- `web/server.mjs`: Updated `bankSearch()` to match folded queries via
+  `normalizeFoldedText()` and exposed `/app-state.mjs` in the static asset map.
+- Added unit tests in `web/app.test.mjs` (wired into `package.json` `test:web`)
+  and HTTP integration coverage in `web/server.test.mjs`.
+
+Actual verification (`fix/issue-17-web-doc-bank-diacritic-search`):
+- `node --check web/app.js web/app-state.mjs web/app.test.mjs web/server.mjs web/server.test.mjs`:
+  passed.
+- `npm run test:web`: `19/19` passed (`5313.51ms`).
+- `python -m ruff check src tests`: passed.
+- `python -m ruff format --check src tests`: passed (`75` files).
+- `python -m jeb validate --stage schemas`: passed (`62` valid schemas).
+- `git diff --check`: passed.
+
 ## Project icon — 2026-11-24
 
 Added an original book-and-cross identity in `assets/brand/`, with a root

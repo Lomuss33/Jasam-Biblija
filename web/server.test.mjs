@@ -48,7 +48,7 @@ test('local viewer exposes only explicit documents and never accepts writes', as
     assert.equal(discovery.book_ids.length, 4);
     assert.equal((await fetch(`${base}/api/library/research/unknown`)).status, 404);
     assert.equal((await fetch(`${base}/library/private/dhammapada-veljacic.html`)).status, 404);
-    for (const asset of ['/app.js', '/style.css', '/library.js']) {
+    for (const asset of ['/app.js', '/app-state.mjs', '/style.css', '/library.js']) {
       assert.equal((await fetch(`${base}${asset}`)).status, 200);
     }
     for (const [id] of documents) {
@@ -81,7 +81,7 @@ test('knowledge-bank endpoint is opt-in and read-only', async () => {
   const workspace = { schema_version: '3.0', workspace_id: '33333333-3333-4333-8333-333333333333', title: 'Sintetička baza', created_at: '2026-11-18T00:00:00Z' };
   const head = { transaction_id: transaction, manifest_sha256: '4'.repeat(64) };
   const manifest = { schema_version: '3.0', transaction_id: transaction, parent_head: null, snapshot_sha256: '5'.repeat(64), changed_record: record, created_at: '2026-11-18T00:00:00Z', reason: 'Sintetički test' };
-  const item = { schema_version: '3.0', workspace_id: workspace.workspace_id, id: record, kind: 'claim', title: 'Probna tvrdnja', created_at: '2026-11-18T00:00:00Z', recorded_by: { id: 'test', kind: 'tool' }, revision_id: '44444444-4444-4444-8444-444444444444', parent_revision: null, body_sha256: null, visibility: 'private', processing_state: 'inbox', data: { subject: { record_id: record, revision_id: '44444444-4444-4444-8444-444444444444', record_sha256: '6'.repeat(64), body_sha256: null }, statement: 'Probna tvrdnja', category: 'source_statement', limitations: 'Test', review_state: 'unreviewed' }, revised_at: '2026-11-18T00:00:00Z', reason: 'Sintetički test' };
+  const item = { schema_version: '3.0', workspace_id: workspace.workspace_id, id: record, kind: 'claim', title: 'Probna tvrdnja · Đuro i Šarić', created_at: '2026-11-18T00:00:00Z', recorded_by: { id: 'test', kind: 'tool' }, revision_id: '44444444-4444-4444-8444-444444444444', parent_revision: null, body_sha256: null, visibility: 'private', processing_state: 'inbox', data: { subject: { record_id: record, revision_id: '44444444-4444-4444-8444-444444444444', record_sha256: '6'.repeat(64), body_sha256: null }, statement: 'Probna tvrdnja', category: 'source_statement', limitations: 'Test', review_state: 'unreviewed' }, revised_at: '2026-11-18T00:00:00Z', reason: 'Sintetički test' };
   await writeFile(path.join(bank, 'workspace.json'), JSON.stringify(workspace));
   await writeFile(path.join(bank, 'HEAD.json'), JSON.stringify(head));
   await writeFile(path.join(bank, 'snapshots', transaction, 'workspace.json'), JSON.stringify({ ...workspace, schema_version: '1.0' }));
@@ -97,8 +97,11 @@ test('knowledge-bank endpoint is opt-in and read-only', async () => {
     const search = await (await fetch(`${base}/api/bank/search?q=Probna`)).json();
     assert.equal(search.results.length, 1);
     assert.ok(search.results[0].matches.includes('title'));
+    const folded = await (await fetch(`${base}/api/bank/search?q=duro%20i%20saric`)).json();
+    assert.equal(folded.results.length, 1);
+    assert.ok(folded.results[0].matches.includes('title'));
     const detail = await (await fetch(`${base}/api/bank/record/${record}`)).json();
-    assert.equal(detail.record.title, 'Probna tvrdnja');
+    assert.equal(detail.record.title, 'Probna tvrdnja · Đuro i Šarić');
     assert.equal(detail.links.subject.id, record);
     assert.equal(detail.links.subject.is_current_revision, true);
     assert.deepEqual(detail.links.evidence, []);

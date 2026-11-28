@@ -5,6 +5,7 @@ import path from 'node:path';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { createHistoricalBridge, historicalHttpStatus } from './historical.mjs';
 import { boundedBody, createReadingBridge, readingStatus } from './reading-api.mjs';
+import { normalizeFoldedText } from './app-state.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 export const documents = [
@@ -51,7 +52,7 @@ async function bankState(bankRoot) {
 async function bankSearch(bankRoot, query) {
   if (!bankRoot) return { enabled: false, query, results: [] };
   const state = await bankState(bankRoot);
-  const lowered = query.trim().toLocaleLowerCase('hr');
+  const lowered = normalizeFoldedText(query).trim();
   if (!lowered) return { enabled: true, query, results: state.records };
   const results = [];
   for (const item of state.records) {
@@ -59,7 +60,7 @@ async function bankSearch(bankRoot, query) {
     let body = '';
     if (record.body_sha256) body = await readBankFile(bankRoot, `snapshots/${state.head.transaction_id}/records/${item.id}/body.md`);
     const fields = { title: record.title, kind: record.kind, processing_state: record.processing_state, data: JSON.stringify(record.data), body };
-    const matches = Object.entries(fields).filter(([, value]) => value.toLocaleLowerCase('hr').includes(lowered)).map(([field]) => field);
+    const matches = Object.entries(fields).filter(([, value]) => normalizeFoldedText(value).includes(lowered)).map(([field]) => field);
     if (matches.length) results.push({ ...item, matches });
   }
   return { enabled: true, query, results };
@@ -249,7 +250,7 @@ export function createServer(options = {}) {
         if (!doc) return send(404, '{"error":"Document not available"}');
         return send(200, JSON.stringify({ text: await read(doc[3]) }));
       }
-      const assets = { '/favicon.svg': ['assets/brand/icon.svg', 'image/svg+xml'], '/': ['web/index.html', 'text/html'], '/app.js': ['web/app.js', 'text/javascript'], '/library.js': ['web/library.js', 'text/javascript'], '/style.css': ['web/style.css', 'text/css'], '/reading.js': ['web/reading.js', 'text/javascript'], '/reading-i18n.mjs': ['web/reading-i18n.mjs', 'text/javascript'], '/reading-state.mjs': ['web/reading-state.mjs', 'text/javascript'] };
+      const assets = { '/favicon.svg': ['assets/brand/icon.svg', 'image/svg+xml'], '/': ['web/index.html', 'text/html'], '/app.js': ['web/app.js', 'text/javascript'], '/app-state.mjs': ['web/app-state.mjs', 'text/javascript'], '/library.js': ['web/library.js', 'text/javascript'], '/style.css': ['web/style.css', 'text/css'], '/reading.js': ['web/reading.js', 'text/javascript'], '/reading-i18n.mjs': ['web/reading-i18n.mjs', 'text/javascript'], '/reading-state.mjs': ['web/reading-state.mjs', 'text/javascript'] };
       const asset = assets[url.pathname];
       if (url.pathname === '/reading.css') return send(200, await read('web/reading.css'), 'text/css; charset=utf-8');
       if (!asset) return send(404, '{"error":"Not found"}');
