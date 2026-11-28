@@ -172,7 +172,10 @@ async function renderKnowledge() {
       const result = await response.json();
       if (sequence === searchSequence && root.isConnected) renderRecords(applyKind(result.results));
     } catch {
-      if (sequence === searchSequence && root.isConnected) state.textContent = 'Pretraga baze trenutno nije dostupna.';
+      if (sequence === searchSequence && root.isConnected) {
+        list.replaceChildren();
+        state.textContent = 'Pretraga baze trenutno nije dostupna.';
+      }
     }
   };
   search.addEventListener('input', runSearch);
@@ -240,7 +243,7 @@ function bankDetailText(value) {
   } else if (record.kind === 'source') {
     lines.push('', `Vrsta izvora: ${record.data.source_type}`, '', 'Dokazi iz ovog izvora:');
     if (!links?.evidence?.length) lines.push('Nema spremljenih dokaza iz ovog izvora.');
-    else for (const evidence of links.evidence) lines.push(`- ${evidence.relation}: ${evidence.title} — ${evidence.applies_to_current_source ? 'odnosi se na aktualnu reviziju izvora' : 'odnosi se na povijesnu reviziju izvora'}`);
+    else for (const evidence of links.evidence) lines.push(`- ${evidence.relation}: ${evidence.title}${evidence.claim?.title ? ` (tvrdnja: ${evidence.claim.title})` : ''} — ${evidence.applies_to_current_source ? 'odnosi se na aktualnu reviziju izvora' : 'odnosi se na povijesnu reviziju izvora'}`);
   }
   if (body !== null) lines.push('', 'Tijelo zapisa:', body);
   return lines.join('\n');
