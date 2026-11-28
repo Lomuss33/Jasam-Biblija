@@ -51,7 +51,11 @@ export function sourceSegments(passage, items = [], focus = null) {
 }
 
 export function normalizeSearchText(value = '') {
-  return String(value ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('hr');
+  return String(value ?? '')
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .replace(/[đĐ]/gu, 'd')
+    .toLocaleLowerCase('hr');
 }
 
 export function filterPassages(passages = [], query = '') {

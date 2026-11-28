@@ -199,26 +199,30 @@ test('non-opt-in reading workspaces never gain write access', async () => {
 });
 
 test('passage search folds Latin diacritics, ignores JSON keys, and checks metadata', () => {
-  assert.equal(normalizeSearchText('Bilješka u Čitaonici · Šarić · Žana'), 'biljeska u citaonici · saric · zana');
+  assert.equal(normalizeSearchText('Bilješka u Čitaonici · Šarić · Žana · Đuro · evanđelje'), 'biljeska u citaonici · saric · zana · duro · evandelje');
   const list = [
     {
       id: 'room',
       book: 'MRK',
       location: 'Original example 2',
-      title: { en: 'Reading room', bs: 'Bilješka u čitaonici' },
+      title: { en: 'Reading room', bs: 'Bilješka u čitaonici · Evanđelje' },
       explanation: { en: 'Short account.', bs: 'Kratko objašnjenje.' },
       text: 'Nera carries a blue ribbon.',
       source: { title: 'Synthetic fixture', edition: 'V1', creator: 'Fixture Author', translator: 'Čedomil Test' },
-      interpretations: [{ by: 'Synthetic reviewer', text: { en: 'Motif note', bs: 'Napomena o motivu' } }],
+      interpretations: [{ by: 'Đuro reviewer', text: { en: 'Motif note', bs: 'Napomena o motivu' } }],
       evidence: [{ category: 'wording', title: { en: 'Exact span', bs: 'Tačan raspon' }, text: { en: 'Occurs here', bs: 'Nalazi se ovdje' }, anchor: { exact: 'blue ribbon' } }],
     },
   ];
   assert.equal(filterPassages(list, 'biljeska').length, 1);
+  assert.equal(filterPassages(list, 'evandelje').length, 1);
+  assert.equal(filterPassages(list, 'duro').length, 1);
   assert.equal(filterPassages(list, 'cedomil').length, 1);
   assert.equal(filterPassages(list, 'tacan raspon').length, 1);
   assert.equal(filterPassages(list, 'napomena').length, 1);
   assert.equal(filterPassages(list, '"en"').length, 0, 'Search must not match JSON key syntax');
   assert.equal(filterPassages(list, 'interpretation').length, 0);
+  const saved = [{ id: 'n1', kind: 'note', passage_id: 'room', target_id: null, text: 'Bilješka uz Evanđelje', revised_at: '2026-11-28T00:00:00Z' }];
+  assert.deepEqual(searchItems(saved, list, 'evandelje').map(i => i.id), ['n1']);
 });
 
 test('draft save gating enforces connection targets, conflict recovery, and uncertain retries', () => {
