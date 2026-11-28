@@ -252,4 +252,5 @@ test('draft save gating enforces connection targets, conflict recovery, and unce
   assert.equal(canSaveSeparateDraft({ ...conflicted, target_id: '' }, data), false);
   assert.equal(canSaveSeparateDraft(conflicted, { ...data, view_ref: { ...viewRef, revision_id: 'rev2' } }), false);
   assert.equal(canSaveDraft({ ...baseDraft, uncertain: true }, { ...data, view_ref: { ...viewRef, revision_id: 'rev2' } }), true);
+  assert.equal(canSaveDraft({ ...baseDraft, uncertain: true, target_id: 'removed-passage' }, { ...data, view_ref: { ...viewRef, revision_id: 'rev2' }, passages: [{ id: 'other' }] }), true);
 });

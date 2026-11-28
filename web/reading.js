@@ -554,7 +554,7 @@ function drawReading(p) {
   const contextPane = node('section', 'desk-pane'); contextPane.setAttribute('aria-label', words().understand);
   const contextToolbar = node('div', 'desk-pane-toolbar');
   const suggest = action(words().addConnection, () => begin('connection'), 'desk-pane-action');
-  suggest.dataset.readingAction = 'connection'; suggest.disabled = !writable() || state.saving;
+  suggest.dataset.readingAction = 'connection'; suggest.disabled = !writable() || state.saving || passages().length < 2;
   contextToolbar.append(node('h2', 'desk-pane-title', words().understand), suggest);
   contextPane.append(contextToolbar);
   const contextScroll = node('div', 'desk-context-scroll');
@@ -604,7 +604,7 @@ function drawPersonal(p) {
   const controls = node('div', 'desk-personal-actions');
   for (const [kind, label] of [['note', 'addNote'], ['highlight', 'addHighlight'], ['connection', 'addConnection']]) {
     const button = action(words()[label], () => begin(kind)); button.dataset.readingAction = kind;
-    button.disabled = !writable() || state.saving || (kind === 'highlight' && !p.text); controls.append(button);
+    button.disabled = !writable() || state.saving || (kind === 'highlight' && !p.text) || (kind === 'connection' && passages().length < 2); controls.append(button);
   }
   controls.append(action(words().refresh, async () => { capture(); await readData(); draw(); }, 'desk-link'));
   section.append(controls);

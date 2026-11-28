@@ -83,7 +83,8 @@ export function filterPassages(passages = [], query = '') {
 export function canSaveDraft(draft, data, saving = false) {
   if (!draft || saving || !data?.enabled || !data?.writable || data?.error) return false;
   if (draft.failure === 'revision_conflict') return false;
-  if (draftNeedsRecovery(draft, data) && !draft.uncertain) return false;
+  if (draft.uncertain) return true;
+  if (draftNeedsRecovery(draft, data)) return false;
   if (draft.kind !== 'highlight' && !String(draft.text || '').trim()) return false;
   if (draft.kind === 'connection') {
     return (data.passages || []).some(p => p.id === draft.target_id && p.id !== draft.passage_id);
