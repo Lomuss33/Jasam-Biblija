@@ -153,7 +153,7 @@ def matches(text: str, query: str) -> bool:
 
 
 def work_ids(registry: dict | None, text: str) -> set[str]:
-    if not registry or not text:
+    if not registry or not text or not text.strip():
         return set()
     return {
         work["id"]
@@ -163,7 +163,7 @@ def work_ids(registry: dict | None, text: str) -> set[str]:
 
 
 def select_dossiers(dossiers: list[dict], registry: dict | None, params: dict) -> list[dict]:
-    query, work = params.get("q", ""), params.get("work", "")
+    query, work = params.get("q", "").strip(), params.get("work", "").strip()
     query_works = work_ids(registry, query)
     result = []
     for dossier in dossiers:
@@ -192,14 +192,14 @@ def select_dossiers(dossiers: list[dict], registry: dict | None, params: dict) -
 
 
 def scoped_dossier(dossier: dict, params: dict) -> dict:
+    work = params.get("work", "").strip()
     sources = [
         source
         for source in dossier["sources"]
         if (
-            not params.get("work")
+            not work
             or any(
-                matches(value or "", params["work"])
-                for value in (source["work_id"], source["work_title"])
+                matches(value or "", work) for value in (source["work_id"], source["work_title"])
             )
         )
         and (not params.get("availability") or source["artifact_status"] == params["availability"])
@@ -209,8 +209,16 @@ def scoped_dossier(dossier: dict, params: dict) -> dict:
     return {**dossier, "sources": sources, "locators": locators, "candidate_count": len(locators)}
 
 
-def detail(dossier: dict, registry: dict | None, provenance: dict, params: dict) -> dict:
-    edition_map = {item["id"]: item for item in (registry or {}).get("editions", [])}
+def detail(
+    dossier: dict,
+    registry: dict | None,
+    provenance: dict,
+    params: dict,
+    *,
+    edition_map: dict[str, dict] | None = None,
+) -> dict:
+    if edition_map is None:
+        edition_map = {item["id"]: item for item in (registry or {}).get("editions", [])}
     sources = []
     for source in dossier["sources"][:50]:
         edition = edition_map.get(source["edition_id"], {})
@@ -261,7 +269,9 @@ def relation_results(
         )
 
     selected = []
-    requested = work_ids(registry, params.get("work", ""))
+    work = params.get("work", "").strip()
+    query_text = params.get("q", "").strip()
+    requested = work_ids(registry, work)
     for item in registry["relations"]:
         if params.get("relation") and item["relation"] != params["relation"]:
             continue
@@ -277,12 +287,12 @@ def relation_results(
                 records.get(item["to_id"], {}).get("title", ""),
             ]
         )
-        if params.get("work") and not endpoints & requested:
+        if work and not endpoints & requested:
             continue
         if context_works is not None:
             if not endpoints & context_works:
                 continue
-        elif params.get("q") and not matches(text, params["q"]):
+        elif query_text and not matches(text, query_text):
             continue
         selected.append(
             {
@@ -315,11 +325,23 @@ def query(
             )
         maxima = {"dossiers": 1000, "lookup": 100, "relations": 500, "dossier": 100, "detail": 100}
         maximum = maxima[operation]
-        limit, offset = min(int(params.get("limit", 100)), maximum), int(params.get("offset", 0))
+
+        def int_param(name: str, default: int) -> int:
+            raw = params.get(name, default)
+            require(not isinstance(raw, bool), "Invalid integer query value")
+            if isinstance(raw, int):
+                return raw
+            require(
+                isinstance(raw, str) and bool(raw.strip()) and raw.strip().lstrip("+-").isdigit(),
+                "Invalid integer query value",
+            )
+            return int(raw)
+
+        limit, offset = min(int_param("limit", 100), maximum), int_param("offset", 0)
         require(limit >= 1 and 0 <= offset <= 100_000, "Invalid pagination")
         require(
-            1 <= int(params.get("locator_limit", 20)) <= 100
-            and 0 <= int(params.get("locator_offset", 0)) <= 100_000,
+            1 <= int_param("locator_limit", 20) <= 100
+            and 0 <= int_param("locator_offset", 0) <= 100_000,
             "Invalid locator pagination",
         )
         if operation == "dossier":
@@ -416,6 +438,7 @@ def query(
             {key: value for key, value in params.items() if key != "q"},
             context_works=context,
         )
+        edition_map = {item["id"]: item for item in (registry or {}).get("editions", [])}
         works = [item for item in (registry or {}).get("works", []) if item["id"] in context]
         result = {
             **base,
@@ -426,7 +449,8 @@ def query(
                     item,
                     registry,
                     provenance,
-                    {**params, "locator_limit": min(int(params.get("locator_limit", 20)), 20)},
+                    {**params, "locator_limit": min(int_param("locator_limit", 20), 20)},
+                    edition_map=edition_map,
                 )
                 for item in selected[offset : offset + limit]
             ],

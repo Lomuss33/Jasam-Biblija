@@ -36,7 +36,12 @@ CHECKS = (
 
 def visible(text: str) -> str:
     """Display data without passing terminal escape/control sequences through."""
-    return "".join(c if c.isprintable() or c == "\n" else f"\\u{ord(c):04x}" for c in text)
+    return "".join(
+        c
+        if c.isprintable() or c == "\n"
+        else (f"\\u{ord(c):04x}" if ord(c) <= 0xFFFF else f"\\U{ord(c):08x}")
+        for c in text
+    )
 
 
 class Terminal:
@@ -74,10 +79,6 @@ def saved_work(project: Project) -> list[SavedWork]:
         ("narrative", "data/narrative-proposals/*/responses/*.json"),
     ):
         for path in sorted(root.glob(pattern)):
-            require(
-                len(found) < MAX_ITEMS,
-                "More than 100 saved items; use the explicit review commands",
-            )
             relative = path.relative_to(root).as_posix()
             key, source_id, identity = path.stem, "unknown", ""
             try:
@@ -118,6 +119,10 @@ def saved_work(project: Project) -> list[SavedWork]:
                 # Schema/error messages can contain source prose. Keep the queue metadata-only.
                 problem = "Unreadable or mismatched saved metadata; use the explicit validator for details"
                 key, source_id = path.stem, "unknown"
+            require(
+                len(found) < MAX_ITEMS,
+                "More than 100 saved items; use the explicit review commands",
+            )
             found.append(SavedWork(kind, key, source_id, relative, identity, problem))
     return sorted(found, key=lambda item: (item.kind, item.key, item.sha256, item.path))
 

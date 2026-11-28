@@ -6,8 +6,12 @@ export function createReadingBridge(root, options = {}) {
   let running = 0;
   let writing = false;
   return async (operation, payload = null) => {
-    if (!options.bankRoot) return { enabled: false, passages: [], items: [] };
     if (!['view', 'save'].includes(operation)) return { error: 'invalid_reading_input' };
+    if (!options.bankRoot) {
+      return operation === 'save'
+        ? { enabled: false, error: 'reading_unavailable' }
+        : { enabled: false, passages: [], items: [] };
+    }
     if (operation === 'save' && !options.writable) return { error: 'reading_read_only' };
     if (running >= 3 || (operation === 'save' && writing)) return { error: 'reading_busy' };
     const args = ['-B', '-m', 'jeb'];
@@ -44,15 +48,39 @@ export function readingStatus(result) {
 export async function boundedBody(req, maximum = 16384) {
   return new Promise((resolve, reject) => {
     let size = 0;
+    let settled = false;
     let chunks = [];
     req.setTimeout(5000, () => req.destroy());
     req.on('data', chunk => {
+      if (settled) return;
       size += chunk.length;
-      if (size <= maximum) chunks.push(chunk);
-      else chunks = [];
+      if (size <= maximum) {
+        chunks.push(chunk);
+        return;
+      }
+      settled = true;
+      chunks = [];
+      req.setTimeout(0);
+      req.destroy();
+      resolve(null);
     });
-    req.on('end', () => { req.setTimeout(0); resolve(size > maximum ? null : Buffer.concat(chunks)); });
-    req.on('aborted', () => reject(new Error('Request interrupted')));
-    req.on('error', reject);
+    req.on('end', () => {
+      if (settled) return;
+      settled = true;
+      req.setTimeout(0);
+      resolve(Buffer.concat(chunks));
+    });
+    req.on('aborted', () => {
+      if (!settled) {
+        settled = true;
+        reject(new Error('Request interrupted'));
+      }
+    });
+    req.on('error', err => {
+      if (!settled) {
+        settled = true;
+        reject(err);
+      }
+    });
   });
 }
