@@ -48,7 +48,7 @@ test('local viewer exposes only explicit documents and never accepts writes', as
     assert.equal(discovery.book_ids.length, 4);
     assert.equal((await fetch(`${base}/api/library/research/unknown`)).status, 404);
     assert.equal((await fetch(`${base}/library/private/dhammapada-veljacic.html`)).status, 404);
-    for (const asset of ['/app.js', '/app-state.mjs', '/style.css', '/library.js']) {
+    for (const asset of ['/app.js', '/app-state.mjs', '/style.css', '/library.js', '/library-state.mjs']) {
       assert.equal((await fetch(`${base}${asset}`)).status, 200);
     }
     for (const [id] of documents) {

@@ -1,25 +1,43 @@
 ## Diacritic-folded Documents and Knowledge Bank search (Issue #17) — 2026-11-28
 
 Added Croatian/Bosnian diacritic folding (including `đ`/`Đ` -> `d`) to the
-Documents (`#library`) and Knowledge Bank (`/api/bank/search`) search paths:
+Documents (`#library`) and Knowledge Bank (`/api/bank/search`) search paths,
+merged `origin/fix/issue-13-library-diacritic-search` cleanly to resolve the
+shared `/library-state.mjs` + `/app-state.mjs` asset list in `web/server.mjs` and
+`web/server.test.mjs`, and updated `package.json` `test:web` to run all
+sorted non-browser `web/*.test.mjs` files dynamically (`!*.browser.test.mjs`):
 
 - `web/app-state.mjs`: Extracted pure `normalizeFoldedText()` and
   `filterDocuments()` helpers folding NFD combining marks and `[đĐ]`.
 - `web/app.js`: Updated `setupSearch()` to filter documents via
   `filterDocuments()` and show `Pretražujem…` while fetching uncached docs.
 - `web/server.mjs`: Updated `bankSearch()` to match folded queries via
-  `normalizeFoldedText()` and exposed `/app-state.mjs` in the static asset map.
-- Added unit tests in `web/app.test.mjs` (wired into `package.json` `test:web`)
-  and HTTP integration coverage in `web/server.test.mjs`.
+  `normalizeFoldedText()` and exposed both `/app-state.mjs` and `/library-state.mjs`
+  in the static asset map.
+- `package.json`: `test:web` runs all sorted non-browser `web/*.test.mjs` modules.
+- Added unit tests in `web/app.test.mjs` and HTTP integration coverage in
+  `web/server.test.mjs`.
 
 Actual verification (`fix/issue-17-web-doc-bank-diacritic-search`):
-- `node --check web/app.js web/app-state.mjs web/app.test.mjs web/server.mjs web/server.test.mjs`:
+- `node --check web/app.js web/app-state.mjs web/app.test.mjs web/library.js web/library-state.mjs web/library.test.mjs web/server.mjs web/server.test.mjs`:
   passed.
-- `npm run test:web`: `19/19` passed (`5313.51ms`).
-- `python -m ruff check src tests`: passed.
-- `python -m ruff format --check src tests`: passed (`75` files).
-- `python -m jeb validate --stage schemas`: passed (`62` valid schemas).
+- `npm run test:web`: `20/20` passed (`5378.65ms`).
+- `.venv/bin/python -m ruff check src tests`: passed.
+- `.venv/bin/python -m ruff format --check src tests`: passed (`75` files).
+- `.venv/bin/python -m jeb validate --stage schemas`: passed (`62` valid schemas).
 - `git diff --check`: passed.
+
+## Fold đ/Đ in library search and extract `web/library-state.mjs` — 2026-11-28
+
+Extracted `normalizeLibraryText`, `filterLibraryBooks` and `batchQueryForBook`
+into `web/library-state.mjs` and wired `web/library.js` and
+`web/server.mjs` (`/library-state.mjs`) to use them, folding `[đĐ]` to `d`
+consistently with `web/reading-state.mjs` so plain-`d` queries match the 96
+catalog entries containing `đ`/`Đ` (e.g. `Evanđelje`, `priređivači`). Added unit
+tests against `library/catalog.json` in `web/library.test.mjs` and asset route
+coverage in `web/server.test.mjs`. Verified with `node --check`, `npm run
+test:web` (`18/18` passed in `5257.92ms`), and `git diff --check`. No Python,
+schema, source admission or editorial decisions changed.
 
 ## Project icon — 2026-11-24
 
