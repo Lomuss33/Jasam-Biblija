@@ -1,3 +1,15 @@
+## Source candidates, historical demo, knowledge curation, and schema hardening (#32) — 2026-11-28
+
+Guarded `source_candidates.import_batch()` against differently-cased sibling `batch_id` directories, rejected whitespace/control chars in candidate URLs, and returned `.as_posix()` output paths; wrapped `destination.mkdir()` and `inputs.mkdir()` in `historical_demo.create_demo()` with `native_path(...)` and reused `step()["queue"]` instead of re-polling `pipeline_status(...)` on every loop iteration; accumulated folded action IDs in a set, enforced cross-platform sibling directory casing in `knowledge_curation.validate_decisions()`, and avoided duplicate `heads(existing)` computation via `_read_receipts_with_heads()`; tightened `source-candidate-batch.json` URL regex and `narrative-review-decisions.json` non-whitespace IDs and exact 5-check array bounds. Added tests in `tests/test_source_candidates.py` and `tests/test_curation_demo_candidates.py`.
+
+Checks on `fix/issue-32-candidates-curation-demo-schemas`:
+
+- `.venv/bin/python -m ruff check src tests` -> `All checks passed!`
+- `.venv/bin/python -m ruff format --check src tests` -> `76 files already formatted`
+- `.venv/bin/python -m jeb validate --stage schemas` -> `{"valid_schemas": 62}`
+- `.venv/bin/python -m unittest discover -s tests -v` -> `Ran 443 tests in 146.269s`, `OK (skipped=7)` (Windows-specific tests skipped on Linux)
+- `git diff --check` -> exit `0`
+
 ## Project icon — 2026-11-24
 
 Added an original book-and-cross identity in `assets/brand/`, with a root
