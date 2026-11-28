@@ -1,3 +1,15 @@
+## Case-insensitive protected-form detection, batch ID guard, and source assessment native_path (#22) — 2026-11-28
+
+Updated `batch.automatic_flags()` to match the protected literal forms (`svjet`, `vrjeme`, `covik`, `razumit`) with `re.IGNORECASE` so capitalized and case-altered occurrences trigger `"protected_form_changed"`, guarded `batch.prepare()` against differently-cased existing directories under `data/batches` while keeping exact-case calls idempotent, and wrapped `sources/assessments` with `native_path(...)` in `sources.audit()`. Added regression tests in `tests/test_editorial.py` and `tests/test_source_assessment.py`.
+
+Checks on `fix/issue-22-protected-forms-and-paths`:
+
+- `.venv/bin/python -m ruff check src tests` -> `All checks passed!`
+- `.venv/bin/python -m ruff format --check src tests` -> `75 files already formatted`
+- `.venv/bin/python -m jeb validate --stage schemas` -> `{"valid_schemas": 62}`
+- `.venv/bin/python -m unittest discover -s tests -v` -> `Ran 441 tests in 141.437s`, `OK (skipped=7)` (Windows-specific tests skipped on Linux)
+- `git diff --check` -> exit `0`
+
 ## Project icon — 2026-11-24
 
 Added an original book-and-cross identity in `assets/brand/`, with a root
