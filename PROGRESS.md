@@ -1,3 +1,26 @@
+## Narrative decision validation parity and blank FTS search guard (Issue #16) — 2026-11-28
+
+Closed validation gaps in `src/jeb/narrative_review.py` and `src/jeb/search.py`:
+
+- `src/jeb/narrative_review.py`: `validate_decisions()` now bounds decision
+  file reads with `MAX_DECISIONS = 256 * 1024`, enforces Latin-authored text and
+  control-character rejection via `latin_tree()`, checks Windows reserved
+  device names via `file_id(decision["review_id"])`, and rejects backdated
+  reviews with `decision["reviewed_at"] < response["tool"]["reported_at"]`.
+- `src/jeb/search.py`: `search()` now strips and rejects blank/whitespace-only
+  queries with `JebError("Search query must not be blank")` instead of passing
+  empty literals into SQLite FTS5 `MATCH`.
+- Added unit tests in `tests/test_narrative_review.py` and
+  `tests/test_editorial.py`.
+
+Actual verification (`fix/issue-16-narrative-decision-and-search-validation`):
+- `python -m ruff check src tests`: passed.
+- `python -m ruff format --check src tests`: passed (`75` files).
+- `python -m jeb validate --stage schemas`: passed (`62` valid schemas).
+- `python -m unittest discover -s tests -v`: `Ran 439 tests in 144.657s`,
+  `OK (skipped=7)`.
+- `git diff --check`: passed.
+
 ## Project icon — 2026-11-24
 
 Added an original book-and-cross identity in `assets/brand/`, with a root
