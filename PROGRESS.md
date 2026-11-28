@@ -1,3 +1,27 @@
+## Bounded CLI candidate-context inspection — 2026-11-28
+
+Implemented the deferred read-only CLI inspection command for retained
+synthetic projections in `src/jeb/historical_pipeline.py` (`candidate_context`)
+and wired `jeb --synthetic historical candidate-context` in `src/jeb/cli.py`.
+It validates the checkpoint, extraction cache hash, and retained UTF-8
+projection without re-extracting or invoking `pdftotext`, rejects v1 caches
+(`projection_not_retained`) and missing candidate IDs (`candidate_not_found`)
+with exit code 2, bounds `--context-chars` to `0..200`, and returns literal
+Unicode code-point `prefix`/`exact`/`suffix` slices with explicit `read_only`,
+`synthetic`, `releasable: false`, and `proposal_only: true` labels. No HTTP
+raw-text route, automatic entity classification, or source clearance was added.
+
+Actual checks on branch `feat/issue-1-candidate-context`:
+
+- `.venv/bin/python -m ruff check src tests`: passed.
+- `.venv/bin/python -m ruff format --check src tests`: 75 files formatted.
+- `.venv/bin/python -m jeb validate --stage schemas`: 62 schemas passed.
+- `.venv/bin/python -m unittest tests.test_historical_projection tests.test_historical tests.test_cli -v`:
+  45 passed (10.365 s), including two new tests covering bounded Unicode
+  context slicing, CLI exit codes, v1 rejection, and tampered-blob fail-closed
+  behavior.
+- `git diff --check`: passed.
+
 ## Project icon — 2026-11-24
 
 Added an original book-and-cross identity in `assets/brand/`, with a root
