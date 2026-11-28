@@ -555,3 +555,24 @@ class KnowledgeReviewTests(WorkspaceTest):
             self.assertEqual(len(reader(project, self.source_id, "preview")["knowledge"]), 1)
             with self.assertRaisesRegex(JebError, "already used"):
                 apply(project, path)
+
+    def test_case_variant_review_ids_and_directories_are_rejected(self):
+        response = self.annotation_response()
+        self.stage(response)
+        self.apply_value(self.decisions(response, review_id="review-one"))
+        with self.assertRaisesRegex(JebError, "already used"):
+            self.apply_value(self.decisions(response, review_id="Review-One"))
+
+        self.project.path("data/knowledge-reviews/Review-Two").mkdir(parents=True)
+        with self.assertRaisesRegex(JebError, "different filename casing"):
+            validate_decisions(self.project, self.decisions(response, review_id="review-two"))
+        self.project.path("data/knowledge-reviews/Review-Two").rmdir()
+
+        receipt = copy.deepcopy(read_receipts(self.project)["review-one"])
+        receipt["decisions"]["review_id"] = "Review-One"
+        write_json(
+            self.project.path(f"data/knowledge-reviews/Review-One/{digest(receipt)}.json"),
+            receipt,
+        )
+        with self.assertRaisesRegex(JebError, "case variant"):
+            read_receipts(self.project)

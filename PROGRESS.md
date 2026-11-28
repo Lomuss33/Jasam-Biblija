@@ -1,3 +1,15 @@
+## Case-variant ID and directory collision guards (#21) — 2026-11-28
+
+Enforced cross-platform `.casefold()` ID uniqueness and sibling filename-casing checks across `knowledge_review` (`read_receipts`, `validate_decisions`), `review` (`all_decisions`, `apply`, with `native_path` handling), and packet preparation (`knowledge_packets.prepare`, `narrative_packets.prepare`, `review_assistance.prepare`, `source_research.prepare`), while keeping exact-case `prepare()` calls idempotent via `write_json(..., replace=False)`. Added 6 regression tests across `tests/test_knowledge_review.py`, `tests/test_editorial.py`, `tests/test_knowledge_packets.py`, `tests/test_narrative_packets.py`, `tests/test_review_assistance.py`, and `tests/test_source_research.py`.
+
+Checks on `fix/issue-21-case-variant-id-guards`:
+
+- `.venv/bin/python -m ruff check src tests` -> `All checks passed!`
+- `.venv/bin/python -m ruff format --check src tests` -> `75 files already formatted`
+- `.venv/bin/python -m jeb validate --stage schemas` -> `{"valid_schemas": 62}`
+- `.venv/bin/python -m unittest discover -s tests -v` -> `Ran 445 tests in 143.872s`, `OK (skipped=7)` (Windows-specific tests skipped on Linux)
+- `git diff --check` -> exit `0`
+
 ## Project icon — 2026-11-24
 
 Added an original book-and-cross identity in `assets/brand/`, with a root
