@@ -48,7 +48,8 @@ def json_loads(text: str) -> Any:
 
 
 class UniqueLoader(yaml.SafeLoader):
-    pass
+    def fetch_alias(self):
+        raise JebError("YAML aliases are unsupported")
 
 
 def yaml_mapping(loader: UniqueLoader, node: yaml.MappingNode) -> dict:
@@ -87,10 +88,6 @@ def read_yaml(path: Path) -> Any:
     # Reject aliases, including cyclic or exponentially expanding YAML documents.
     text = read_bytes(path).decode("utf-8", errors="strict")
     try:
-        require(
-            not any(isinstance(t, yaml.tokens.AliasToken) for t in yaml.scan(text)),
-            "YAML aliases are unsupported",
-        )
         return yaml.load(text, Loader=UniqueLoader)
     except yaml.YAMLError as exc:
         raise JebError(f"Invalid YAML in {path}: {exc}") from exc
@@ -110,7 +107,7 @@ def digest(data: Any) -> str:
     return sha256(canonical(data))
 
 
-def atomic_write(path: Path, data: bytes, *, replace: bool = True) -> None:
+def atomic_write(path: Path, data: bytes, *, replace: bool = True, sync: bool = True) -> None:
     path = native_path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     require(not path.is_symlink(), f"Refusing symlink output: {path}")
@@ -122,15 +119,16 @@ def atomic_write(path: Path, data: bytes, *, replace: bool = True) -> None:
     try:
         with os.fdopen(handle, "wb") as stream:
             stream.write(data)
-            stream.flush()
-            os.fsync(stream.fileno())
+            if sync:
+                stream.flush()
+                os.fsync(stream.fileno())
         os.replace(temporary, path)
     finally:
         Path(temporary).unlink(missing_ok=True)
 
 
-def write_json(path: Path, data: Any, *, replace: bool = True) -> None:
-    atomic_write(path, canonical(data), replace=replace)
+def write_json(path: Path, data: Any, *, replace: bool = True, sync: bool = True) -> None:
+    atomic_write(path, canonical(data), replace=replace, sync=sync)
 
 
 def inside(root: Path, relative: str | Path) -> Path:

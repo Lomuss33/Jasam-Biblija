@@ -5,10 +5,12 @@ import os
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from jeb.core import (
     JebError,
     Project,
+    atomic_write,
     file_id,
     json_loads,
     latin,
@@ -124,10 +126,24 @@ class SourceGateTests(WorkspaceTest):
 
     def test_yaml_duplicate_keys_and_aliases(self):
         path = self.project.path("bad.yaml")
-        for value in ("id: 1\nid: 2\n", "a: &x [one]\nb: *x\n"):
+        for value in (
+            "id: 1\nid: 2\n",
+            "a: &x [one]\nb: *x\n",
+            "b: *undef\n",
+            "a: &a [1, 2]\nb: &b [*a, *a]\nc: [*b, *b]\n",
+        ):
             path.write_text(value, encoding="utf-8")
             with self.subTest(value=value), self.assertRaises(JebError):
                 read_yaml(path)
+
+    def test_atomic_write_syncs_by_default_and_can_skip_for_ephemeral_scratch(self):
+        target = self.project.path("scratch.bin")
+        with patch("jeb.core.os.fsync") as fsync:
+            atomic_write(target, b"first", sync=False)
+            self.assertEqual(fsync.call_count, 0)
+            atomic_write(target, b"second")
+            self.assertEqual(fsync.call_count, 1)
+        self.assertEqual(target.read_bytes(), b"second")
 
     def test_paths_cannot_escape_project(self):
         with self.assertRaisesRegex(JebError, "escapes"):
