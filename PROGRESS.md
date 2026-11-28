@@ -1,3 +1,17 @@
+## Linux and Fedora KDE Plasma Wayland launchers and desktop integration (#35) — 2026-11-28
+
+Added POSIX/Linux launchers and KDE Plasma Wayland integration without altering Windows launchers or existing editorial gates: `jeb.sh` (symlink-safe, space-safe POSIX equivalent of `jeb.cmd`), `start-reading-demo.sh` (checks Node `>= 22`, `.venv/bin/python`, `PORT`, starts `web/reading-dev.mjs --synthetic`, probes the loopback port and opens the browser via `xdg-open` / `kde-open` / `kioclient` on Wayland/X11 sessions unless `--no-open` / `JEB_NO_OPEN=1` is set, and forwards termination cleanly), `assets/linux/install-desktop-entry.sh` (installs/uninstalls a `desktop-file-validate`-clean XDG `.desktop` entry with `assets/brand/icon.svg` for Kickoff/Dolphin/KRunner), and updated `README.md`, `docs/TERMINAL_WORKFLOW.md`, and `docs/READING_DESK_FIRST_SESSION.md` with Fedora KDE package and usage guidance. Added Linux launcher and XDG desktop-entry tests in `tests/test_linux_launchers.py`.
+
+Checks on `feat/linux-fedora-kde-wayland-usability`:
+
+- `sh -n jeb.sh start-reading-demo.sh assets/linux/install-desktop-entry.sh` -> exit `0`
+- `.venv/bin/python -m ruff check src tests` -> `All checks passed!`
+- `.venv/bin/python -m ruff format --check src tests` -> `76 files already formatted`
+- `.venv/bin/python -m unittest tests.test_linux_launchers -v` -> `4/4` passed (`0.799s`, including Fedora `desktop-file-validate`)
+- `.venv/bin/python -m jeb validate --stage schemas` -> `{"valid_schemas": 62}`
+- `.venv/bin/python -m unittest discover -s tests -v` -> `Ran 443 tests in 146.823s`, `OK (skipped=7)` (Windows-specific tests skipped on Linux)
+- `git diff --check` -> exit `0`
+
 ## Project icon — 2026-11-24
 
 Added an original book-and-cross identity in `assets/brand/`, with a root
