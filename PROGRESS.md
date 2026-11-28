@@ -1,3 +1,19 @@
+## Cache schema validators and fast-path printable ASCII in `jeb.core.latin` — 2026-11-28
+
+Cached compiled `Draft202012Validator` instances per packaged schema name in
+`src/jeb/core.py` (`_schema_validator`) and added a printable-ASCII regex fast
+path plus per-character `_non_ascii_status` caching in `latin()`. Equivalence
+of the ASCII fast path was checked exhaustively across all `1,114,112` Unicode
+code points (`U+0000..U+10FFFF`). Added `test_latin_ascii_fast_path_and_control_edge_cases`
+and `test_cached_schema_validator_repeats_consistently` in
+`tests/test_core_and_sources.py`. Offline checks after final edits:
+`.venv/bin/python -m ruff check src tests` (passed), `.venv/bin/python -m ruff
+format --check src tests` (75 files already formatted), `.venv/bin/python -m
+jeb validate --stage schemas` (`62` valid), `.venv/bin/python -m unittest
+discover -s tests -v` (`Ran 441 tests in 114.011s`, `OK (skipped=7)` — down
+from `144.196s` for 439 tests), and `git diff --check` (passed). No schemas,
+policy, rights gates or text decisions changed.
+
 ## Project icon — 2026-11-24
 
 Added an original book-and-cross identity in `assets/brand/`, with a root

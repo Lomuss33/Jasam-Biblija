@@ -8,6 +8,7 @@ import os
 import re
 import tempfile
 import unicodedata
+from functools import lru_cache
 from importlib.resources import files
 from pathlib import Path
 from typing import Any
@@ -168,12 +169,28 @@ def file_id(value: str) -> str:
     return value
 
 
+_NON_PRINTABLE_ASCII = re.compile(r"[^\x20-\x7e\n\t\r]")
+
+
+@lru_cache(maxsize=4096)
+def _non_ascii_status(char: str) -> tuple[bool, bool]:
+    """Return `(is_disallowed_control, is_non_latin_letter)` for one character."""
+    category = unicodedata.category(char)
+    return (
+        category.startswith("C") and char not in "\n\t\r",
+        category.startswith("L") and "LATIN" not in unicodedata.name(char, ""),
+    )
+
+
 def latin(text: str, context: str = "authored text") -> None:
-    for char in text:
-        category = unicodedata.category(char)
-        require(not category.startswith("C") or char in "\n\t\r", f"Control character in {context}")
+    if _NON_PRINTABLE_ASCII.search(text) is None:
+        return
+    for match in _NON_PRINTABLE_ASCII.finditer(text):
+        char = match.group(0)
+        is_control, is_non_latin = _non_ascii_status(char)
+        require(not is_control, f"Control character in {context}")
         require(
-            not category.startswith("L") or "LATIN" in unicodedata.name(char, ""),
+            not is_non_latin,
             f"Unsupported display-script character U+{ord(char):04X} in {context}",
         )
 
@@ -190,11 +207,18 @@ def latin_tree(value: Any, context: str = "authored metadata") -> None:
             latin_tree(item, context)
 
 
-def validate_schema(name: str, value: Any) -> None:
+@lru_cache(maxsize=None)
+def _schema_validator(name: str) -> Draft202012Validator:
+    """Load and compile one packaged schema once per process."""
     schema = json_loads(files("jeb").joinpath(f"schemas/{name}.json").read_text("utf-8"))
+    return Draft202012Validator(schema, format_checker=FormatChecker())
+
+
+def validate_schema(name: str, value: Any) -> None:
+    validator = _schema_validator(name)
     try:
         errors = sorted(
-            Draft202012Validator(schema, format_checker=FormatChecker()).iter_errors(value),
+            validator.iter_errors(value),
             key=lambda e: str(list(e.absolute_path)),
         )
     except RecursionError as exc:

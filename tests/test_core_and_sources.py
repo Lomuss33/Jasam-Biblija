@@ -15,6 +15,7 @@ from jeb.core import (
     native_path,
     read_json,
     read_yaml,
+    validate_schema,
     write_json,
 )
 from jeb.fetch import fetch
@@ -145,3 +146,16 @@ class SourceGateTests(WorkspaceTest):
             write_json(self.project.path("sources/lock.json"), data)
             with self.subTest(overlap=overlap), self.assertRaises(JebError):
                 admitted(self.project, self.source_id)
+
+    def test_latin_ascii_fast_path_and_control_edge_cases(self):
+        latin("plain ASCII 123\n\t\r")
+        for text in ("\x00", "abc\x1fdef", "abc\x7fdef", "prefix \u0418", "čćđšž \u0399"):
+            with self.subTest(text=repr(text)), self.assertRaises(JebError):
+                latin(text)
+
+    def test_cached_schema_validator_repeats_consistently(self):
+        valid = copy.deepcopy(self.project.collection)
+        validate_schema("collection", valid)
+        with self.assertRaisesRegex(JebError, "collection schema:"):
+            validate_schema("collection", {**valid, "books": ["GEN"]})
+        validate_schema("collection", valid)
