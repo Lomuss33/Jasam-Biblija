@@ -2,10 +2,12 @@ from __future__ import annotations
 
 import copy
 import json
+from unittest.mock import patch
 
-from jeb.core import JebError, canonical, read_json, write_json
+from jeb.core import JebError, canonical, native_path, read_json, read_yaml, write_json
 from jeb.corpus import ingest, load_corpus, rebuild
 from jeb.normalize import normalize_book, normalize_text
+from jeb.source_assessment import load_assessment
 from tests.support import WorkspaceTest
 
 
@@ -110,3 +112,22 @@ class ParserTests(WorkspaceTest):
         self.rewrite_fixture(payload)
         with self.assertRaises(JebError):
             rebuild(self.project, self.source_id, normalized=False)
+
+    def test_ingest_rejects_traversal_source_id_without_quarantine_escape(self):
+        with self.assertRaisesRegex(JebError, "Unsafe ID"):
+            ingest(self.project, "../../config", normalized=False)
+        self.assertFalse(self.project.path("config/transcribed.json").exists())
+
+    def test_load_corpus_and_load_assessment_use_native_path(self):
+        with patch("jeb.corpus.native_path", wraps=native_path) as wrapped_corpus:
+            load_corpus(self.project, self.source_id)
+        wrapped_corpus.assert_called_once_with(
+            self.project.path(f"data/normalized/{self.source_id}")
+        )
+
+        source = read_yaml(self.project.path("sources/registry.yaml"))["sources"][0]
+        with patch("jeb.source_assessment.native_path", wraps=native_path) as wrapped_assess:
+            load_assessment(self.project, source)
+        wrapped_assess.assert_called_once_with(
+            self.project.path(f"sources/assessments/{source['source_id']}.json")
+        )

@@ -13,6 +13,7 @@ from jeb.core import (
     digest,
     json_loads,
     latin_tree,
+    native_path,
     read_bytes,
     read_json,
     require,
@@ -192,7 +193,7 @@ def check_tool_lock(lock: dict, tools: Path) -> dict[str, Path]:
         expected_name = name + (".exe" if lock["platform"] == "windows" else "")
         require(record["filename"] == expected_name, "Unexpected executable filename")
         path = tools / record["filename"]
-        require(not path.is_symlink(), "Tool executable symlink unsupported")
+        require(not native_path(path).is_symlink(), "Tool executable symlink unsupported")
         payload = read_bytes(path, 32 * 1024 * 1024)
         require(
             len(payload) == record["size_bytes"] and sha256(payload) == record["sha256"],
@@ -207,17 +208,17 @@ def evaluate(project: Project, lock_path: Path, tools: Path, output: str) -> dic
     programs = check_tool_lock(lock, tools.resolve())
     destination = project.path(output)
     require(
-        not destination.exists(),
+        not native_path(destination).exists(),
         "Diagnostic output already exists; validate it or choose a new output path",
     )
-    destination.mkdir(parents=True)
+    native_path(destination).mkdir(parents=True)
     library = destination / "library"
     module = library / "modules/texts/ztext/jebsynthetic"
-    module.mkdir(parents=True)
-    (library / "mods.d").mkdir()
+    native_path(module).mkdir(parents=True)
+    native_path(library / "mods.d").mkdir()
     fixture = files("jeb").joinpath("assets/sword-synthetic.imp").read_bytes()
     fixture_path = destination / "synthetic.imp"
-    fixture_path.write_bytes(fixture)
+    native_path(fixture_path).write_bytes(fixture)
     conf = (
         "[JEBSynthetic]\nDataPath=./modules/texts/ztext/jebsynthetic/\nModDrv=zText\n"
         "SourceType=OSIS\nEncoding=UTF-8\nCompressType=ZIP\nBlockType=BOOK\nVersification=Calvin\n"
@@ -225,7 +226,7 @@ def evaluate(project: Project, lock_path: Path, tools: Path, output: str) -> dic
         "GlobalOptionFilter=OSISHeadings\nGlobalOptionFilter=OSISFootnotes\nFeature=NoParagraphs\n"
         "Version=1.0\nDistributionLicense=Public Domain\n"
     )
-    (library / "mods.d/jebsynthetic.conf").write_bytes(conf.encode("utf-8"))
+    native_path(library / "mods.d/jebsynthetic.conf").write_bytes(conf.encode("utf-8"))
     env = os.environ.copy()
     env.update(
         SWORD_PATH=str(library),
@@ -240,6 +241,7 @@ def evaluate(project: Project, lock_path: Path, tools: Path, output: str) -> dic
         ("mod2osis", ["JEBSynthetic"]),
     ]
     runs = []
+    stdout_cache: dict[str, bytes] = {}
     try:
         for name, arguments in commands:
             args = [str(programs[name]), *arguments]
@@ -247,11 +249,14 @@ def evaluate(project: Project, lock_path: Path, tools: Path, output: str) -> dic
                 destination / f"{name}.stdout",
                 destination / f"{name}.stderr",
             )
-            with stdout_path.open("wb") as stdout, stderr_path.open("wb") as stderr:
+            with (
+                native_path(stdout_path).open("wb") as stdout,
+                native_path(stderr_path).open("wb") as stderr,
+            ):
                 # No shell interpolation, no install manager, no live corpus path or arbitrary module argument.
                 process = subprocess.run(
                     args,
-                    cwd=library,
+                    cwd=native_path(library),
                     env=env,
                     stdout=stdout,
                     stderr=stderr,
@@ -259,31 +264,29 @@ def evaluate(project: Project, lock_path: Path, tools: Path, output: str) -> dic
                     check=False,
                 )
             require(
-                stdout_path.stat().st_size <= MAX_OUTPUT
-                and stderr_path.stat().st_size <= MAX_OUTPUT,
+                native_path(stdout_path).stat().st_size <= MAX_OUTPUT
+                and native_path(stderr_path).stat().st_size <= MAX_OUTPUT,
                 "Native diagnostic output exceeds bound",
             )
+            stdout_bytes = read_bytes(stdout_path, MAX_OUTPUT)
+            stdout_cache[name] = stdout_bytes
             runs.append(
                 {
                     "tool": name,
                     "returncode": process.returncode,
-                    "stdout_sha256": sha256(read_bytes(stdout_path, MAX_OUTPUT)),
+                    "stdout_sha256": sha256(stdout_bytes),
                     "stderr_sha256": sha256(read_bytes(stderr_path, MAX_OUTPUT)),
                 }
             )
             require(process.returncode == 0, f"{name} failed; see diagnostic stdout/stderr")
         report = validate_capture(destination / "jeb-synthetic-probe.stdout")
-        osis = xml_tree(
-            read_bytes(destination / "mod2osis.stdout", MAX_OUTPUT).decode("utf-8"), fragment=False
-        )
+        raw_osis = stdout_cache["mod2osis"].decode("utf-8")
+        osis = xml_tree(raw_osis, fragment=False)
         references = [node.text for node in osis.iter() if node.tag.endswith("}refSystem")]
-        raw_osis = read_bytes(destination / "mod2osis.stdout", MAX_OUTPUT).decode("utf-8")
         # Inspect only these three fixed fixture records; this is not an IMP corpus parser.
         samples = {}
         current = None
-        for line in (
-            read_bytes(destination / "mod2imp.stdout", MAX_OUTPUT).decode("utf-8").splitlines()
-        ):
+        for line in stdout_cache["mod2imp"].decode("utf-8").splitlines():
             if line.startswith("$$$"):
                 current = line[3:]
                 if current in ("Genesis 1:3", "Genesis 1:4", "Genesis 1:7"):

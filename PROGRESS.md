@@ -1,3 +1,15 @@
+## Ingestion, archive safety, parser lookup, and SWORD native_path hardening (#26) — 2026-11-28
+
+Validated `source_id` via `file_id(source_id)` before `try:` in `corpus.ingest()` so malformed IDs cannot write quarantine files outside `data/quarantine/`; wrapped `directory` with `native_path` in `corpus.load_corpus()` and `source_assessment.load_assessment()`; updated `fetch.archive_members()` to reject empty/`.` filenames, catch `zlib.error` / `EOFError` as `JebError`, and track folded member names in a set; wrapped `fetch()` cache lookup in `native_path`; replaced `O(blocks * segments)` linear scanning in `jeb.parse.transcript.parse_bytes()` with `blocks_by_id` + `block_seen`; and updated `sword_build` / `sword_diagnostic` to extract from verified `BytesIO(archive_bytes)`, wrap paths with `native_path(...)`, guard empty `--version` stdout, and cache `mod2osis`/`mod2imp` stdout reads. Added regression tests across `test_fetch.py`, `test_pipeline.py`, and `test_sword_diagnostic.py`.
+
+Checks on `fix/issue-26-ingestion-sword-safety`:
+
+- `.venv/bin/python -m ruff check src tests` -> `All checks passed!`
+- `.venv/bin/python -m ruff format --check src tests` -> `75 files already formatted`
+- `.venv/bin/python -m jeb validate --stage schemas` -> `{"valid_schemas": 62}`
+- `.venv/bin/python -m unittest discover -s tests -v` -> `Ran 444 tests in 144.179s`, `OK (skipped=7)` (Windows-specific tests skipped on Linux)
+- `git diff --check` -> exit `0`
+
 ## Project icon — 2026-11-24
 
 Added an original book-and-cross identity in `assets/brand/`, with a root
