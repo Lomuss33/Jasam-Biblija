@@ -13,7 +13,7 @@ from unittest.mock import patch
 from uuid import uuid4
 
 from jeb.bank import backup, evidence, storage
-from jeb.core import JebError, canonical, digest
+from jeb.core import JebError, canonical, digest, native_path
 
 
 class BankEvidenceTest(unittest.TestCase):
@@ -348,6 +348,12 @@ class BankEvidenceTest(unittest.TestCase):
             )
             self.assertEqual(process.returncode, 0, process.stderr)
             self.assertEqual(json.loads(process.stdout)["approvals_created"], 0)
+
+    def test_publish_uses_native_path_on_temporary_artifact(self):
+        self.input.write_bytes(canonical(self.draft))
+        with patch("jeb.bank.evidence.native_path", wraps=native_path) as wrapped:
+            evidence.prepare(self.root, self.input, self.output, "test-tool", "tool")
+        self.assertTrue(wrapped.called)
 
 
 if __name__ == "__main__":

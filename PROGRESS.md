@@ -1,3 +1,15 @@
+## Bank search, migration plan, simulation, storage, and evidence hardening (#25) — 2026-11-28
+
+Fixed authored-text extraction (`_data_strings`), NFD/NFC + Croatian/Bosnian diacritic folding (`_fold_text`), and query/limit validation in `jeb.bank.search`; enforced `safe_path`/`native_path` and non-blank path checks across `decision.validate`, `migration.write_plan`, `simulation.simulate`, and `evidence._publish`; raised `JebError` on invalid migration plans and verified full plan fields in `migration.verify_plan`; avoided `plan_path` and `snapshot_at` duplicate file reads; capped synthetic migration workspace titles to 500 chars and checked `storage.layout` before `writer_lock` in `simulation.simulate`; and rejected whitespace-only actors in `storage.save_record`. Added regression tests across `test_bank_search.py`, `test_bank_decision.py`, `test_bank_migration.py`, `test_bank_simulation.py`, `test_bank_storage.py`, and `test_bank_evidence.py`.
+
+Checks on `fix/issue-25-bank-search-plan-simulation`:
+
+- `.venv/bin/python -m ruff check src tests` -> `All checks passed!`
+- `.venv/bin/python -m ruff format --check src tests` -> `75 files already formatted`
+- `.venv/bin/python -m jeb validate --stage schemas` -> `{"valid_schemas": 62}`
+- `.venv/bin/python -m unittest discover -s tests -v` -> `Ran 444 tests in 144.791s`, `OK (skipped=7)` (Windows-specific tests skipped on Linux)
+- `git diff --check` -> exit `0`
+
 ## Project icon — 2026-11-24
 
 Added an original book-and-cross identity in `assets/brand/`, with a root
