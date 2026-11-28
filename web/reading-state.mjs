@@ -50,15 +50,66 @@ export function sourceSegments(passage, items = [], focus = null) {
   });
 }
 
+export function normalizeSearchText(value = '') {
+  return String(value ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('hr');
+}
+
+export function filterPassages(passages = [], query = '') {
+  const term = normalizeSearchText(query).trim();
+  if (!term) return [...passages];
+  return passages.filter(p => {
+    const values = [
+      p.id,
+      p.location,
+      p.book,
+      ...Object.values(p.title || {}),
+      ...Object.values(p.explanation || {}),
+      p.text || '',
+      p.source?.title,
+      p.source?.edition,
+      p.source?.creator,
+      p.source?.translator,
+      ...(p.interpretations || []).flatMap(item => [item.by, ...Object.values(item.text || {})]),
+      ...(p.evidence || []).flatMap(item => [
+        item.anchor?.exact,
+        ...Object.values(item.title || {}),
+        ...Object.values(item.text || {}),
+      ]),
+    ];
+    return normalizeSearchText(values.filter(Boolean).join(' ')).includes(term);
+  });
+}
+
+export function canSaveDraft(draft, data, saving = false) {
+  if (!draft || saving || !data?.enabled || !data?.writable || data?.error) return false;
+  if (draft.failure === 'revision_conflict') return false;
+  if (draftNeedsRecovery(draft, data) && !draft.uncertain) return false;
+  if (draft.kind !== 'highlight' && !String(draft.text || '').trim()) return false;
+  if (draft.kind === 'connection') {
+    return (data.passages || []).some(p => p.id === draft.target_id && p.id !== draft.passage_id);
+  }
+  return true;
+}
+
+export function canSaveSeparateDraft(draft, data, saving = false) {
+  if (!draft || saving || draft.uncertain || draft.failure !== 'revision_conflict' || !draft.edit_record_id) return false;
+  if (!data?.enabled || !data?.writable || data?.error || !sameReadingView(draft.view_ref, data.view_ref)) return false;
+  if (draft.kind !== 'highlight' && !String(draft.text || '').trim()) return false;
+  if (draft.kind === 'connection') {
+    return (data.passages || []).some(p => p.id === draft.target_id && p.id !== draft.passage_id);
+  }
+  return true;
+}
+
 export function searchItems(items, passages, query = '', kind = 'all') {
-  const term = query.trim().toLocaleLowerCase();
+  const term = normalizeSearchText(query).trim();
   const byId = new Map(passages.map(p => [p.id, p]));
   return items.filter(item => {
     if (kind !== 'all' && item.kind !== kind) return false;
     const source = byId.get(item.passage_id), target = byId.get(item.target_id);
     const fields = [item.text, item.anchor?.exact, item.passage_id, source?.book, source?.location,
       ...Object.values(source?.title || {}), ...Object.values(target?.title || {})];
-    return fields.join(' ').toLocaleLowerCase().includes(term);
+    return normalizeSearchText(fields.filter(Boolean).join(' ')).includes(term);
   }).sort((a, b) => b.revised_at.localeCompare(a.revised_at) || a.id.localeCompare(b.id));
 }
 

@@ -8,7 +8,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { createServer } from './server.mjs';
-import { textSegments, pointOffset, safeLink, canLocateItem, searchItems, sourceSegments, sameReadingView, draftNeedsRecovery, recoveryNote, browserDraftExport, saveUnconfirmed } from './reading-state.mjs';
+import { textSegments, pointOffset, safeLink, canLocateItem, searchItems, sourceSegments, sameReadingView, draftNeedsRecovery, recoveryNote, browserDraftExport, saveUnconfirmed, normalizeSearchText, filterPassages, canSaveDraft, canSaveSeparateDraft } from './reading-state.mjs';
 
 const exec = promisify(execFile);
 const repo = fileURLToPath(new URL('../', import.meta.url));
@@ -48,6 +48,7 @@ test('saved-work search finds personal wording and exact quotes without rebindin
   assert.deepEqual(searchItems(items, passages, 'blue ribbon').map(i => i.id), ['new', 'old']);
   assert.deepEqual(searchItems(items, passages, ' RAZUMIT ', 'note').map(i => i.id), ['note']);
   assert.deepEqual(searchItems(items, passages, 'ČITAONICA').map(i => i.id), ['link']);
+  assert.deepEqual(searchItems(items, passages, 'citaonica').map(i => i.id), ['link']);
   assert.deepEqual(searchItems(items, passages, 'Zapis', 'highlight').map(i => i.id), ['new', 'old']);
   assert.deepEqual(searchItems(items, passages, '', 'note').map(i => i.id), ['note']);
   assert.deepEqual(searchItems(items, passages, 'missing'), []);
@@ -195,4 +196,60 @@ test('non-opt-in reading workspaces never gain write access', async () => {
     if (server?.listening) { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
     await cleanup(directory);
   }
+});
+
+test('passage search folds Latin diacritics, ignores JSON keys, and checks metadata', () => {
+  assert.equal(normalizeSearchText('Bilješka u Čitaonici · Šarić · Žana'), 'biljeska u citaonici · saric · zana');
+  const list = [
+    {
+      id: 'room',
+      book: 'MRK',
+      location: 'Original example 2',
+      title: { en: 'Reading room', bs: 'Bilješka u čitaonici' },
+      explanation: { en: 'Short account.', bs: 'Kratko objašnjenje.' },
+      text: 'Nera carries a blue ribbon.',
+      source: { title: 'Synthetic fixture', edition: 'V1', creator: 'Fixture Author', translator: 'Čedomil Test' },
+      interpretations: [{ by: 'Synthetic reviewer', text: { en: 'Motif note', bs: 'Napomena o motivu' } }],
+      evidence: [{ category: 'wording', title: { en: 'Exact span', bs: 'Tačan raspon' }, text: { en: 'Occurs here', bs: 'Nalazi se ovdje' }, anchor: { exact: 'blue ribbon' } }],
+    },
+  ];
+  assert.equal(filterPassages(list, 'biljeska').length, 1);
+  assert.equal(filterPassages(list, 'cedomil').length, 1);
+  assert.equal(filterPassages(list, 'tacan raspon').length, 1);
+  assert.equal(filterPassages(list, 'napomena').length, 1);
+  assert.equal(filterPassages(list, '"en"').length, 0, 'Search must not match JSON key syntax');
+  assert.equal(filterPassages(list, 'interpretation').length, 0);
+});
+
+test('draft save gating enforces connection targets, conflict recovery, and uncertain retries', () => {
+  const viewRef = { record_id: 'view', revision_id: 'rev1', record_sha256: 'r', body_sha256: 'b' };
+  const data = {
+    enabled: true,
+    writable: true,
+    view_ref: viewRef,
+    passages: [{ id: 'ledger' }, { id: 'room' }],
+  };
+  const baseDraft = {
+    view_ref: viewRef,
+    kind: 'connection',
+    passage_id: 'ledger',
+    target_id: 'room',
+    text: 'Shared motif',
+    edit_record_id: 'item-1',
+    expected_revision: 'rev-item',
+    uncertain: false,
+    failure: null,
+  };
+  assert.equal(canSaveDraft(baseDraft, data), true);
+  assert.equal(canSaveDraft({ ...baseDraft, target_id: 'ledger' }, data), false);
+  assert.equal(canSaveDraft({ ...baseDraft, target_id: 'missing' }, data), false);
+  assert.equal(canSaveDraft({ ...baseDraft, target_id: null }, data), false);
+  assert.equal(canSaveDraft({ ...baseDraft, text: '   ' }, data), false);
+  assert.equal(canSaveDraft({ ...baseDraft, kind: 'highlight', target_id: null, text: '' }, data), true);
+  const conflicted = { ...baseDraft, failure: 'revision_conflict' };
+  assert.equal(canSaveDraft(conflicted, data), false);
+  assert.equal(canSaveSeparateDraft(conflicted, data), true);
+  assert.equal(canSaveSeparateDraft({ ...conflicted, target_id: '' }, data), false);
+  assert.equal(canSaveSeparateDraft(conflicted, { ...data, view_ref: { ...viewRef, revision_id: 'rev2' } }), false);
+  assert.equal(canSaveDraft({ ...baseDraft, uncertain: true }, { ...data, view_ref: { ...viewRef, revision_id: 'rev2' } }), true);
 });
