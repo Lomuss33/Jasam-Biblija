@@ -112,6 +112,66 @@ test('knowledge-bank endpoint is opt-in and read-only', async () => {
   }
 });
 
+test('knowledge-bank entity and source detail endpoints expose incoming revision-aware backlinks', async () => {
+  const bank = await mkdtemp(path.join(os.tmpdir(), 'jsb-bank-backlinks-'));
+  const transaction = '11111111-1111-4111-8111-111111111111';
+  const entityId = '22222222-2222-4222-8222-222222222221';
+  const sourceId = '22222222-2222-4222-8222-222222222222';
+  const claimId = '22222222-2222-4222-8222-222222222223';
+  const evidenceId = '22222222-2222-4222-8222-222222222224';
+  const entityCurrentRev = '44444444-4444-4444-8444-444444444421';
+  const sourceCurrentRev = '44444444-4444-4444-8444-444444444422';
+  const sourcePriorRev = '44444444-4444-4444-8444-444444444400';
+  const claimRev = '44444444-4444-4444-8444-444444444423';
+  const evidenceRev = '44444444-4444-4444-8444-444444444424';
+  const workspace = { schema_version: '3.0', workspace_id: '33333333-3333-4333-8333-333333333333', title: 'Sintetička baza poveznica', created_at: '2026-11-18T00:00:00Z' };
+  const head = { transaction_id: transaction, manifest_sha256: '4'.repeat(64) };
+  const manifest = { schema_version: '3.0', transaction_id: transaction, parent_head: null, snapshot_sha256: '5'.repeat(64), changed_record: evidenceId, created_at: '2026-11-18T00:00:00Z', reason: 'Sintetički test' };
+  const baseRecord = (id, rev, kind, title, data) => ({
+    schema_version: '3.0', workspace_id: workspace.workspace_id, id, kind, title,
+    created_at: '2026-11-18T00:00:00Z', recorded_by: { id: 'test', kind: 'tool' },
+    revision_id: rev, parent_revision: null, body_sha256: null, visibility: 'private',
+    processing_state: 'inbox', data, revised_at: '2026-11-18T00:00:00Z', reason: 'Sintetički test',
+  });
+  const ref = (record_id, revision_id) => ({ record_id, revision_id, record_sha256: '6'.repeat(64), body_sha256: null });
+  const records = [
+    baseRecord(entityId, entityCurrentRev, 'entity', 'Probni entitet', { entity_type: 'person' }),
+    baseRecord(sourceId, sourceCurrentRev, 'source', 'Probni izvor', { source_type: 'document', creator: 'Autor', translator: null, edition: 'Izdanje 2', url: null, accessed_at: null, limitations: 'Sintetički test' }),
+    baseRecord(claimId, claimRev, 'claim', 'Probna tvrdnja', { subject: ref(entityId, entityCurrentRev), statement: 'Tvrdnja uz entitet', category: 'source_statement', limitations: 'Test', review_state: 'unreviewed' }),
+    baseRecord(evidenceId, evidenceRev, 'evidence', 'Probni dokaz', { claim: ref(claimId, claimRev), source: ref(sourceId, sourcePriorRev), relation: 'supports', locator: { type: 'section', label: '1', note: 'Sintetički lokator' }, rationale: 'Test', limitations: 'Test', review_state: 'unreviewed' }),
+  ];
+  await mkdir(path.join(bank, 'snapshots', transaction, 'records'), { recursive: true });
+  await mkdir(path.join(bank, 'staging'), { recursive: true });
+  await writeFile(path.join(bank, 'workspace.json'), JSON.stringify(workspace));
+  await writeFile(path.join(bank, 'HEAD.json'), JSON.stringify(head));
+  await writeFile(path.join(bank, 'snapshots', transaction, 'workspace.json'), JSON.stringify({ ...workspace, schema_version: '1.0' }));
+  await writeFile(path.join(bank, 'snapshots', transaction, 'manifest.json'), JSON.stringify(manifest));
+  for (const record of records) {
+    const dir = path.join(bank, 'snapshots', transaction, 'records', record.id);
+    await mkdir(dir, { recursive: true });
+    await writeFile(path.join(dir, 'record.json'), JSON.stringify(record));
+  }
+  const server = createServer({ bankRoot: bank });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  try {
+    const entityDetail = await (await fetch(`${base}/api/bank/record/${entityId}`)).json();
+    assert.equal(entityDetail.links.claims.length, 1);
+    assert.equal(entityDetail.links.claims[0].id, claimId);
+    assert.equal(entityDetail.links.claims[0].applies_to_current_subject, true);
+
+    const sourceDetail = await (await fetch(`${base}/api/bank/record/${sourceId}`)).json();
+    assert.equal(sourceDetail.links.evidence.length, 1);
+    assert.equal(sourceDetail.links.evidence[0].id, evidenceId);
+    assert.equal(sourceDetail.links.evidence[0].applies_to_current_source, false);
+    assert.equal(sourceDetail.links.evidence[0].claim.id, claimId);
+    assert.equal((await fetch(`${base}/api/bank/record/${entityId}`, { method: 'POST', body: '{}' })).status, 405);
+  } finally {
+    await new Promise(resolve => server.close(resolve));
+    await rm(bank, { recursive: true, force: true });
+  }
+});
+
 test('nonempty synthetic pipeline has exact CLI/API parity and source-scoped lookups', async () => {
   const directory = await mkdtemp(path.join(os.tmpdir(), 'jsb-historical-view-'));
   let server;

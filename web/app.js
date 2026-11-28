@@ -111,10 +111,12 @@ async function renderHistorical() {
   const open = async (url, title, combined) => {
     const current = ++request;
     document.querySelector('#reader-title').textContent = title; showText('Učitavam dossier…'); dialog.showModal();
+    document.querySelector('.reader-layout').scrollTop = 0;
     try {
       const result = await (await fetch(url)).json();
       if (current !== request || !dialog.open) return;
       showText(result.error ? `Dossier trenutno nije dostupan: ${result.error}` : combined ? combinedDossierText(result) : historicalDetailText(result));
+      document.querySelector('.reader-layout').scrollTop = 0;
     } catch { if (current === request && dialog.open) showText('Dossier trenutno nije dostupan.'); }
   };
   list.addEventListener('click', event => {
@@ -162,9 +164,37 @@ async function renderKnowledge() {
   renderRecords(records);
   let searchSequence = 0;
   const applyKind = items => kind.value ? items.filter(record => record.kind === kind.value) : items;
-  search.addEventListener('input', async () => { const sequence = ++searchSequence; const response = await fetch(`/api/bank/search?q=${encodeURIComponent(search.value)}`); if (!response.ok || sequence !== searchSequence) return; const result = await response.json(); renderRecords(applyKind(result.results)); });
-  kind.addEventListener('change', async () => { const response = await fetch(`/api/bank/search?q=${encodeURIComponent(search.value)}`); if (!response.ok) return; const result = await response.json(); renderRecords(applyKind(result.results)); });
-  const openBankRecord = async id => { const response = await fetch(`/api/bank/record/${id}`); if (!response.ok) return; const value = await response.json(); document.querySelector('#reader-title').textContent = value.record.title; showText(bankDetailText(value)); renderBankLinks(value); dialog.showModal(); };
+  const runSearch = async () => {
+    const sequence = ++searchSequence;
+    try {
+      const response = await fetch(`/api/bank/search?q=${encodeURIComponent(search.value)}`);
+      if (!response.ok) throw new Error();
+      const result = await response.json();
+      if (sequence === searchSequence && root.isConnected) renderRecords(applyKind(result.results));
+    } catch {
+      if (sequence === searchSequence && root.isConnected) state.textContent = 'Pretraga baze trenutno nije dostupna.';
+    }
+  };
+  search.addEventListener('input', runSearch);
+  kind.addEventListener('change', runSearch);
+  const openBankRecord = async id => {
+    const current = ++request;
+    document.querySelector('#reader-title').textContent = 'Zapis u bazi';
+    showText('Učitavam zapis…'); dialog.showModal();
+    document.querySelector('.reader-layout').scrollTop = 0;
+    try {
+      const response = await fetch(`/api/bank/record/${id}`);
+      if (!response.ok) throw new Error();
+      const value = await response.json();
+      if (current !== request || !dialog.open) return;
+      document.querySelector('#reader-title').textContent = value.record.title;
+      showText(bankDetailText(value));
+      renderBankLinks(value);
+      document.querySelector('.reader-layout').scrollTop = 0;
+    } catch {
+      if (current === request && dialog.open) showText('Zapis u bazi trenutno nije dostupan.');
+    }
+  };
   list.addEventListener('click', async event => { const button = event.target.closest('[data-bank-record]'); if (!button) return; await openBankRecord(button.dataset.bankRecord); });
   document.querySelector('#contents').onclick = async event => { const link = event.target.closest('[data-bank-related]'); if (!link) return; event.preventDefault(); await openBankRecord(link.dataset.bankRelated); };
 }
@@ -174,6 +204,7 @@ function renderBankLinks(value) {
   if (value.links?.subject) related.push(['Predmet', value.links.subject]);
   if (value.links?.claim) related.push(['Tvrdnja', value.links.claim]);
   if (value.links?.source) related.push(['Izvor', value.links.source]);
+  for (const claim of value.links?.claims || []) related.push([`Tvrdnja · ${claim.category}`, { id: claim.id, title: claim.title, kind: 'claim' }]);
   for (const evidence of value.links?.evidence || []) related.push([`Dokaz · ${evidence.relation}`, { id: evidence.id, title: evidence.title, kind: 'evidence' }]);
   if (!related.length) return;
   const heading = document.createElement('strong'); heading.textContent = 'Povezani zapisi'; contents.prepend(heading);
@@ -202,6 +233,14 @@ function bankDetailText(value) {
     else for (const evidence of links.evidence) lines.push(`- ${evidence.relation}: ${evidence.title} — ${evidence.applies_to_current_claim ? 'odnosi se na aktualnu tvrdnju' : 'odnosi se na povijesnu reviziju tvrdnje'}`);
   } else if (record.kind === 'evidence') {
     lines.push('', ref('Tvrdnja', links.claim), ref('Izvor', links.source), `Odnos: ${links.relation}`, `Lokator: ${JSON.stringify(links.locator)}`);
+  } else if (record.kind === 'entity') {
+    lines.push('', `Vrsta entiteta: ${record.data.entity_type}`, '', 'Tvrdnje uz ovaj entitet:');
+    if (!links?.claims?.length) lines.push('Nema spremljenih tvrdnji za ovaj entitet.');
+    else for (const claim of links.claims) lines.push(`- ${claim.category}: ${claim.title} — ${claim.applies_to_current_subject ? 'odnosi se na aktualnu reviziju' : 'odnosi se na povijesnu reviziju'}`);
+  } else if (record.kind === 'source') {
+    lines.push('', `Vrsta izvora: ${record.data.source_type}`, '', 'Dokazi iz ovog izvora:');
+    if (!links?.evidence?.length) lines.push('Nema spremljenih dokaza iz ovog izvora.');
+    else for (const evidence of links.evidence) lines.push(`- ${evidence.relation}: ${evidence.title} — ${evidence.applies_to_current_source ? 'odnosi se na aktualnu reviziju izvora' : 'odnosi se na povijesnu reviziju izvora'}`);
   }
   if (body !== null) lines.push('', 'Tijelo zapisa:', body);
   return lines.join('\n');
