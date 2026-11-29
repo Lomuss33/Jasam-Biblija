@@ -1,3 +1,34 @@
+## Reading desk trail cleanup, diacritic-aware search and connection-editor fixes — 2026-11-28
+
+Fixed four concrete navigation, search and draft-form defects in `web/reading.js`
+and `web/reading-state.mjs` without altering Python schemas, source gates,
+or displayed source/note wording:
+
+- `go()` now clears `state.trail` when returning to Home (`#desk`), preventing
+  unrelated `Back to previous reading` breadcrumbs on newly opened passages.
+- `locateItem()` and evidence-card locate pass focus directly into `go()` when
+  switching passages instead of rendering twice.
+- Added `normalizeSearchText` and `filterPassages` in `web/reading-state.mjs`
+  (stripping combining marks and folding `đ`/`Đ` -> `d` under `'hr'` locale
+  folding, matching `web/library-state.mjs` and `web/app-state.mjs`) and reused
+  `normalizeSearchText` in `searchItems` and Home catalogue search. Passage search
+  now covers localized titles, explanations, source credits, interpretations and
+  evidence without matching raw JSON keys.
+- Added `canSaveDraft` and `canSaveSeparateDraft` in `web/reading-state.mjs` so
+  connection-target selection and `revision_conflict` state stay synchronized
+  across `input`, `change`, and submit paths, with an explicit placeholder when a
+  target is missing.
+
+Actual checks on branch `feat/issue-2-reading-desk`:
+
+- `node --check web/reading.js web/reading-state.mjs web/reading-i18n.mjs web/reading.test.mjs`: passed.
+- `npm run test:web`: 19/19 passed (5.479 s), including diacritic-aware (with
+  `đ`/`Đ` folding) passage/saved-item search, JSON-key exclusion, and
+  connection-target/conflict save gating.
+- `.venv/bin/python -m ruff check src tests`, `.venv/bin/python -m ruff format --check src tests` (`75` files),
+  `.venv/bin/python -m jeb validate --stage schemas` (`62` schemas),
+  `.venv/bin/python -m unittest tests.test_reading -v` (`10` passed in `15.896s`), and `git diff --check`: passed.
+
 ## Linux and Fedora KDE Plasma Wayland launchers and desktop integration (#35) — 2026-11-28
 
 Merged `main` (`6247c54`, PR `#10`) and updated
