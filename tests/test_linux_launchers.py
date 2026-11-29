@@ -25,6 +25,42 @@ class LinuxLauncherTests(unittest.TestCase):
             return int(sock.getsockname()[1])
 
     def test_jeb_sh_runs_from_another_working_directory_and_via_symlink(self):
+        isolated = self.base / "repo with spaces"
+        (isolated / ".venv/bin").mkdir(parents=True)
+        launcher = isolated / "jeb.sh"
+        shutil.copyfile(REPO / "jeb.sh", launcher)
+        launcher.chmod(0o755)
+        fake_python = isolated / ".venv/bin/python"
+        fake_python.write_text('#!/usr/bin/env sh\nprintf "ARGS=%s\\n" "$*"\n', encoding="utf-8")
+        fake_python.chmod(0o755)
+
+        isolated_res = subprocess.run(
+            [str(launcher), "status"],
+            cwd=self.base,
+            capture_output=True,
+            encoding="utf-8",
+            timeout=30,
+        )
+        self.assertEqual(isolated_res.returncode, 0, isolated_res.stderr)
+        self.assertIn(f"ARGS=-m jeb --root {isolated.resolve()} work status", isolated_res.stdout)
+
+        link_dir = self.base / "link dir & tools"
+        link_dir.mkdir()
+        iso_link = link_dir / "jeb-iso-link"
+        iso_link.symlink_to(launcher)
+        iso_linked = subprocess.run(
+            [str(iso_link), "status"],
+            cwd=self.base,
+            capture_output=True,
+            encoding="utf-8",
+            timeout=30,
+        )
+        self.assertEqual(iso_linked.returncode, 0, iso_linked.stderr)
+        self.assertIn(f"ARGS=-m jeb --root {isolated.resolve()} work status", iso_linked.stdout)
+
+        if not (REPO / ".venv/bin/python").is_file():
+            return
+
         result = subprocess.run(
             [str(REPO / "jeb.sh"), "status"],
             cwd=self.base,
@@ -36,8 +72,6 @@ class LinuxLauncherTests(unittest.TestCase):
         self.assertIn("Real project workspace", result.stdout)
         self.assertIn(str(REPO), result.stdout)
 
-        link_dir = self.base / "link dir & tools"
-        link_dir.mkdir()
         symlink = link_dir / "jeb-link"
         symlink.symlink_to(REPO / "jeb.sh")
         linked = subprocess.run(

@@ -1,16 +1,49 @@
 ## Linux and Fedora KDE Plasma Wayland launchers and desktop integration (#35) — 2026-11-28
 
+Merged `main` (`6247c54`, PR `#10`) and updated
+`test_jeb_sh_runs_from_another_working_directory_and_via_symlink` in
+`tests/test_linux_launchers.py` to test `jeb.sh` cwd/symlink resolution against
+an isolated temporary repo with a stub `.venv/bin/python` unconditionally (and
+run the end-to-end `REPO / "jeb.sh"` check whenever local `.venv/bin/python`
+exists) so Linux CI (`setup-python`, no `.venv`) exercises symlink/cwd handling
+without failing exit 2.
 Added POSIX/Linux launchers and KDE Plasma Wayland integration without altering Windows launchers or existing editorial gates: `jeb.sh` (symlink-safe, space-safe POSIX equivalent of `jeb.cmd`), `start-reading-demo.sh` (checks Node `>= 22`, `.venv/bin/python`, `PORT`, starts `web/reading-dev.mjs --synthetic`, probes the loopback port and opens the browser via `xdg-open` / `kde-open` / `kioclient` on Wayland/X11 sessions unless `--no-open` / `JEB_NO_OPEN=1` is set, and forwards termination cleanly), `assets/linux/install-desktop-entry.sh` (installs/uninstalls a `desktop-file-validate`-clean XDG `.desktop` entry with `assets/brand/icon.svg` for Kickoff/Dolphin/KRunner), and updated `README.md`, `docs/TERMINAL_WORKFLOW.md`, and `docs/READING_DESK_FIRST_SESSION.md` with Fedora KDE package and usage guidance. Added Linux launcher and XDG desktop-entry tests in `tests/test_linux_launchers.py`.
 
-Checks on `feat/linux-fedora-kde-wayland-usability`:
+Checks on `feat/linux-fedora-kde-wayland-usability` after latest edit:
 
 - `sh -n jeb.sh start-reading-demo.sh assets/linux/install-desktop-entry.sh` -> exit `0`
 - `.venv/bin/python -m ruff check src tests` -> `All checks passed!`
 - `.venv/bin/python -m ruff format --check src tests` -> `76 files already formatted`
-- `.venv/bin/python -m unittest tests.test_linux_launchers -v` -> `4/4` passed (`0.799s`, including Fedora `desktop-file-validate`)
 - `.venv/bin/python -m jeb validate --stage schemas` -> `{"valid_schemas": 62}`
-- `.venv/bin/python -m unittest discover -s tests -v` -> `Ran 443 tests in 146.823s`, `OK (skipped=7)` (Windows-specific tests skipped on Linux)
+- `.venv/bin/python -m unittest tests.test_linux_launchers tests.test_build_archive -v` -> `24` ran in `13.850s`, `OK (skipped=1)` (`4/4` Linux launcher tests passed; earlier full suite before `main` merge ran `443` tests in `146.823s`)
 - `git diff --check` -> exit `0`
+
+## Refresh stale synthetic fixture hashes and CI workflow — 2026-11-28
+
+Updated `.github/workflows/ci.yml` (including bumping `timeout-minutes` from `10`
+to `25`), fixed `inside()` in `src/jeb/core.py` so unresolved/short absolute
+prefixes (such as Windows `RUNNER~1` temp paths in `WorkspaceTest.setUp()` ->
+`demo.create_workspace()`) align cleanly to `root.resolve()` without looping
+to the drive root while preserving symlink/escape checks, and added
+`test_inside_handles_unresolved_root_prefix_and_rejects_symlinks` in
+`tests/test_build_archive.py`. Also updated `docs/REVIEW_ASSISTANCE.md`,
+`docs/NARRATIVE_REVIEW.md` and the four committed synthetic response fixtures
+(`reports/review-assistance-synthetic-response.json`,
+`reports/passage-research-synthetic-response.json`,
+`reports/annotation-synthetic-response.json`,
+`reports/narrative-synthetic-response.json`) after the `docs/EDITORIAL_POLICY.md`
+update in commit `c0fd37e` shifted the computed `policy_hash()`. Only the packet
+and proposal SHA-256 bindings (`packet_sha256`, `proposal_id`, `proposal_sha256`),
+CI workflow parameters, and the `inside()` prefix alignment + test were updated;
+synthetic segment texts, flags, rationales, limitations and unreviewed state
+(`approval_authority: none`) remain unchanged. Offline checks after latest edit:
+`.venv/bin/python -m ruff check src tests` (passed), `.venv/bin/python -m ruff
+format --check src tests` (`75` files), `.venv/bin/python -m jeb validate --stage
+schemas` (`62` valid), `.venv/bin/python -m unittest tests.test_build_archive
+tests.test_core_and_sources -v` (`39` ran in `13.802s`, `OK (skipped=2)`), and
+`git diff --check` (passed). (`pip install`/`pip wheel` steps are tested in CI on
+Python 3.13; earlier full suite run on this branch ran `439` tests in `144.196s`
+before the targeted `inside()` fix.)
 
 ## Project icon — 2026-11-24
 
