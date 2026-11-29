@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import difflib
+import io
 import os
 import shutil
 import subprocess
 import tarfile
 from pathlib import Path
 
-from jeb.core import Project, read_bytes, read_json, require, sha256, write_json
+from jeb.core import Project, native_path, read_bytes, read_json, require, sha256, write_json
 from jeb.sword_diagnostic import SOURCE_HASH, TOOL_NAMES, check_tool_lock
 
 
@@ -22,16 +23,19 @@ def build(
         "Software archive is not the reviewed SWORD 1.9.0 release",
     )
     destination = project.path(output)
-    require(not destination.exists(), "Build output exists; preserve it and choose a fresh path")
-    destination.mkdir(parents=True)
+    require(
+        not native_path(destination).exists(),
+        "Build output exists; preserve it and choose a fresh path",
+    )
+    native_path(destination).mkdir(parents=True)
     resources = project.path("toolchains/sword-1.9.0")
     source = destination / "sword-1.9.0"
     commands = []
 
     def run(arguments: list[str], label: str, timeout: int = 300) -> bytes:
         with (
-            (destination / f"{label}.stdout").open("wb") as stdout,
-            (destination / f"{label}.stderr").open("wb") as stderr,
+            native_path(destination / f"{label}.stdout").open("wb") as stdout,
+            native_path(destination / f"{label}.stderr").open("wb") as stderr,
         ):
             process = subprocess.run(
                 arguments, stdout=stdout, stderr=stderr, timeout=timeout, check=False
@@ -43,7 +47,7 @@ def build(
 
     try:
         omitted = []
-        with tarfile.open(archive, "r:gz") as bundle:
+        with tarfile.open(fileobj=io.BytesIO(archive_bytes), mode="r:gz") as bundle:
             members = bundle.getmembers()
             require(
                 len(members) <= 2000 and sum(m.size for m in members) <= 32 * 1024 * 1024,
@@ -68,7 +72,7 @@ def build(
                 regular.append(member)
             require(len(omitted) == 7, "Software source symlink inventory changed")
             # Preserve the upstream archive and omit its known Android symlinks; never materialize links.
-            bundle.extractall(destination, members=regular, filter="data")
+            bundle.extractall(native_path(destination), members=regular, filter="data")
         write_json(destination / "omitted-android-symlinks.json", omitted)
         patches = []
         for name in ("rawstr4-win64", "pointer-key-win64", "offline-no-ftp"):
@@ -78,7 +82,8 @@ def build(
             for record in records:
                 target = (source / record["file"]).resolve()
                 require(
-                    target.is_relative_to(source.resolve()) and not target.is_symlink(),
+                    target.is_relative_to(source.resolve())
+                    and not native_path(target).is_symlink(),
                     "Unsafe patch target",
                 )
                 before = read_bytes(target)
@@ -114,7 +119,7 @@ def build(
                         n=2 if name == "pointer-key-win64" else 3,
                     )
                 )
-                target.write_bytes(after)
+                native_path(target).write_bytes(after)
             patch = resources / f"{name}.patch"
             require(
                 b"".join(computed_patch) == read_bytes(patch), "Patch diff and descriptor disagree"
@@ -150,16 +155,18 @@ def build(
             "-DSWORD_BUILD_UTILS=Yes",
             "-DCMAKE_C_FLAGS=-DHAVE_STDLIB_H=1 -DHAVE_STRING_H=1",
         ]
-        cpp_version = (
+        cpp_lines = (
             run([cpp, "--version"], "compiler-version")
             .decode("utf-8", errors="replace")
-            .splitlines()[0]
+            .splitlines()
         )
-        cmake_version = (
+        cpp_version = cpp_lines[0] if cpp_lines else ""
+        cmake_lines = (
             run([cmake_command, "--version"], "cmake-version")
             .decode("utf-8", errors="replace")
-            .splitlines()[0]
+            .splitlines()
         )
+        cmake_version = cmake_lines[0] if cmake_lines else ""
         run(
             [
                 cmake_command,
@@ -228,7 +235,7 @@ def build(
             "executables": {
                 name: {
                     "filename": name + suffix,
-                    "size_bytes": (tools / (name + suffix)).stat().st_size,
+                    "size_bytes": native_path(tools / (name + suffix)).stat().st_size,
                     "sha256": sha256(read_bytes(tools / (name + suffix), 32 * 1024 * 1024)),
                 }
                 for name in TOOL_NAMES

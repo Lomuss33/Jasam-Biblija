@@ -1,3 +1,15 @@
+## Ingestion, archive safety, parser lookup, and SWORD native_path hardening (#26) — 2026-11-28
+
+Validated `source_id` via `file_id(source_id)` before `try:` in `corpus.ingest()` so malformed IDs cannot write quarantine files outside `data/quarantine/`; wrapped `directory` with `native_path` in `corpus.load_corpus()` and `source_assessment.load_assessment()`; updated `fetch.archive_members()` to reject empty/`.` filenames, catch `zlib.error` / `EOFError` as `JebError`, and track folded member names in a set; wrapped `fetch()` cache lookup in `native_path`; replaced `O(blocks * segments)` linear scanning in `jeb.parse.transcript.parse_bytes()` with `blocks_by_id` + `block_seen`; and updated `sword_build` / `sword_diagnostic` to extract from verified `BytesIO(archive_bytes)`, wrap paths with `native_path(...)`, guard empty `--version` stdout, and cache `mod2osis`/`mod2imp` stdout reads. Added regression tests across `test_fetch.py`, `test_pipeline.py`, and `test_sword_diagnostic.py`.
+
+Checks on `fix/issue-26-ingestion-sword-safety` (merged with `main` `75b97d4` / PR `#28`):
+
+- `.venv/bin/python -m ruff check src tests` -> `All checks passed!`
+- `.venv/bin/python -m ruff format --check src tests` -> `75 files already formatted`
+- `.venv/bin/python -m jeb validate --stage schemas` -> `{"valid_schemas": 62}`
+- `.venv/bin/python -m unittest discover -s tests -v` -> `Ran 462 tests in 100.533s`, `OK (skipped=7)` (plus `.venv/bin/python -m unittest tests.test_fetch -v` `17` passed in `0.003s` after switching mocked `project.path` values in `tests/test_fetch.py` to real temporary `Path` objects for Windows `native_path`)
+- `git diff --check` -> exit `0`
+
 ## Bank search, migration plan, simulation, storage, and evidence hardening (#25) — 2026-11-28
 
 Fixed authored-text extraction (`_data_strings`), NFD/NFC + Croatian/Bosnian diacritic folding (`_fold_text`), and query/limit validation in `jeb.bank.search`; enforced `safe_path`/`native_path` and non-blank path checks across `decision.validate`, `migration.write_plan`, `simulation.simulate`, and `evidence._publish`; raised `JebError` on invalid migration plans and verified full plan fields in `migration.verify_plan`; avoided `plan_path` and `snapshot_at` duplicate file reads; capped synthetic migration workspace titles to 500 chars and checked `storage.layout` before `writer_lock` in `simulation.simulate`; and rejected whitespace-only actors in `storage.save_record`. Added regression tests across `test_bank_search.py`, `test_bank_decision.py`, `test_bank_migration.py`, `test_bank_simulation.py`, `test_bank_storage.py`, and `test_bank_evidence.py`.
