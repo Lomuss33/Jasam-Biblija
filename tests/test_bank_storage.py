@@ -428,6 +428,8 @@ storage.save_record(Path(sys.argv[1]), {
         self.assertEqual(show_record(self.root, first["id"])["body"], "Novi tekst\n")
 
     def test_recovery_rejects_incomplete_directory_without_deleting_it(self):
+        with self.assertRaises(JebError):
+            storage.save_record(self.root, self.content, "   ", "tool", "Blank actor test")
         identity = str(uuid4())
         incomplete = self.root / "staging" / identity
         incomplete.mkdir()

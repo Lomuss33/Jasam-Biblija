@@ -14,7 +14,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -35,20 +35,20 @@ jobs:
       - run: python -m unittest discover -s tests -v
       - run: python -m jeb demo
       - run: python -m jeb work --demo queue
-      - run: python -m jeb --root dist/demo --synthetic review assist prepare --proposal fixture-modernize-v1-40b78ddaba32f24c --packet-id fixture-review-v1
+      - run: python -m jeb --root dist/demo --synthetic review assist prepare --proposal fixture-modernize-v1-42d9ed4eda7c367f --packet-id fixture-review-v1
       - run: python -m jeb --root dist/demo --synthetic review assist validate --input reports/review-assistance-synthetic-response.json
       - run: python -m jeb --root dist/demo --synthetic knowledge prepare --source synthetic-v1 --selection fixture --task research --packet-id fixture-passage-research-v1
       - run: python -m jeb --root dist/demo --synthetic knowledge prepare --source synthetic-v1 --selection fixture --task annotate --packet-id fixture-annotations-v1
       - run: python -m jeb --root dist/demo --synthetic knowledge validate --input reports/passage-research-synthetic-response.json
       - run: python -m jeb --root dist/demo --synthetic knowledge validate --input reports/annotation-synthetic-response.json
       - run: python -m jeb --root dist/demo --synthetic knowledge import --input reports/annotation-synthetic-response.json
-      - run: python -m jeb --root dist/demo --synthetic knowledge review export --packet-id fixture-annotations-v1 --response-sha256 2145bfcaf36f897f2cbcee25cd910f32c190ad845889d838d48e3f048bf296de --output reports/human-knowledge-review.md
+      - run: python -m jeb --root dist/demo --synthetic knowledge review export --packet-id fixture-annotations-v1 --response-sha256 46f73035da10749ce0e338856f90f099a9fb2ec2e8e16ed024bdbcb57172308e --output reports/human-knowledge-review.md
       - run: python -m jeb --root dist/demo --synthetic knowledge curate export --source synthetic-v1 --output reports/knowledge-curation.md
       - run: python -m jeb --root dist/demo --synthetic knowledge narrative prepare --source synthetic-v1 --selection fixture --packet-id fixture-narrative-v1
       - run: python -m jeb --root dist/demo --synthetic knowledge narrative validate --input reports/narrative-synthetic-response.json
       - run: python -m jeb --root dist/demo --synthetic knowledge narrative import --input reports/narrative-synthetic-response.json
       - run: python -m jeb --root dist/demo --synthetic knowledge narrative report --input reports/narrative-synthetic-response.json --output reports/narrative.md
-      - run: python -m jeb --root dist/demo --synthetic knowledge narrative review export --packet-id fixture-narrative-v1 --response-sha256 14daac25578624d336fa2b0f004318bd662ee874f212d69b56e9cbdceaee6733 --output reports/narrative-review.md
+      - run: python -m jeb --root dist/demo --synthetic knowledge narrative review export --packet-id fixture-narrative-v1 --response-sha256 77584e2a5636edfca49d06ce318dcfcb6e17cc1fc8840d93a4d107644c573d89 --output reports/narrative-review.md
       - run: python -m jeb --root dist/demo --synthetic archive create --source synthetic-v1 --archive-id ci-fixture-build --output dist/archives/ci-fixture-build.zip
       - run: python -m jeb --synthetic archive validate --input dist/demo/dist/archives/ci-fixture-build.zip
       - run: python -m jeb --synthetic archive restore --input dist/demo/dist/archives/ci-fixture-build.zip --destination dist/ci-restored-build

@@ -421,3 +421,46 @@ class BuildArchiveTests(WorkspaceTest):
             self.assertEqual(result["build"], expected["build"])
             self.assertEqual(curations(recovered), curations(self.project))
             self.assertEqual(reader(recovered, self.source_id, "preview")["knowledge"], [])
+
+    def test_inside_handles_unresolved_root_prefix_and_rejects_symlinks(self):
+        from jeb.core import inside
+
+        real_parent = self.base / "real-parent"
+        proj = real_parent / "proj"
+        (proj / "sub").mkdir(parents=True)
+        resolved_proj = proj.resolve()
+
+        short_parent = self.base / "SHORTP~1"
+        short_proj = short_parent / "proj"
+        (short_proj / "sub").mkdir(parents=True)
+        real_resolve = Path.resolve
+
+        def fake_resolve(path_obj: Path, strict: bool = False) -> Path:
+            if path_obj == short_proj:
+                return resolved_proj
+            return real_resolve(path_obj, strict=strict)
+
+        with patch.object(Path, "resolve", fake_resolve):
+            self.assertEqual(
+                inside(proj, short_proj / "sub" / "item.txt"),
+                resolved_proj / "sub" / "item.txt",
+            )
+
+        alias_parent = self.base / "alias-parent"
+        try:
+            alias_parent.symlink_to(real_parent, target_is_directory=True)
+        except OSError:
+            self.skipTest("Symlinks require OS privileges")
+
+        unresolved = alias_parent / "proj" / "sub" / "item.txt"
+        self.assertEqual(inside(proj, unresolved), resolved_proj / "sub" / "item.txt")
+
+        loop_link = proj / "loop"
+        loop_link.symlink_to(proj, target_is_directory=True)
+        with self.assertRaisesRegex(JebError, "Symlink path forbidden"):
+            inside(proj, loop_link / "item.txt")
+
+        ext_link = self.base / "ext-link"
+        ext_link.symlink_to(proj, target_is_directory=True)
+        with self.assertRaisesRegex(JebError, "Symlink path forbidden"):
+            inside(proj, ext_link / "item.txt")
