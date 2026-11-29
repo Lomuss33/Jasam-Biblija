@@ -364,7 +364,10 @@ class WorkbenchTests(WorkspaceTest):
         self.assertIn("Inspection report saved", result.stdout)
         self.assertEqual(all_decisions(self.project), {})
 
-    @skipUnless(os.name == "nt", "Windows repository launcher")
+    @skipUnless(
+        os.name == "nt" and (REPO / ".venv/Scripts/python.exe").exists(),
+        "Windows repository launcher with local .venv",
+    )
     def test_windows_launcher_uses_repo_venv_from_another_working_directory(self):
         command = f'"{os.environ.get("COMSPEC", "cmd.exe")}" /d /s /c ""{REPO / "jeb.cmd"}" status"'
         result = subprocess.run(

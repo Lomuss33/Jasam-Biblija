@@ -1,3 +1,23 @@
+## Cache schema validators and fast-path printable ASCII in `jeb.core.latin` — 2026-11-28
+
+Merged `main` (`6247c54`, PR `#10`) and guarded
+`test_windows_launcher_uses_repo_venv_from_another_working_directory` in
+`tests/test_workbench.py` on `(REPO / ".venv/Scripts/python.exe").exists()` so
+Windows CI (`setup-python`, no `.venv`) skips the repo-`.venv` check cleanly
+instead of exiting 2 while preserving `test_windows_launcher_missing_environment_...`.
+Cached compiled `Draft202012Validator` instances per packaged schema name in
+`src/jeb/core.py` (`_schema_validator`) and added a printable-ASCII regex fast
+path plus per-character `_non_ascii_status` caching in `latin()`. Equivalence
+of the ASCII fast path was checked exhaustively across all `1,114,112` Unicode
+code points (`U+0000..U+10FFFF`). Added `test_latin_ascii_fast_path_and_control_edge_cases`
+and `test_cached_schema_validator_repeats_consistently` in
+`tests/test_core_and_sources.py`. Offline checks after final edits:
+`.venv/bin/python -m ruff check src tests` (passed), `.venv/bin/python -m ruff
+format --check src tests` (`75` files already formatted), `.venv/bin/python -m
+jeb validate --stage schemas` (`62` valid), `.venv/bin/python -m unittest
+discover -s tests -v` (`Ran 442 tests in 121.113s`, `OK (skipped=7)`), and
+`git diff --check` (passed). No schemas, policy, rights gates or text decisions changed.
+
 ## Refresh stale synthetic fixture hashes and CI workflow — 2026-11-28
 
 Updated `.github/workflows/ci.yml` (including bumping `timeout-minutes` from `10`
