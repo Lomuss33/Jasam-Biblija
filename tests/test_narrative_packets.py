@@ -684,3 +684,12 @@ class NarrativePacketTests(WorkspaceTest):
         self.assertEqual(result.returncode, 2)
         self.assertNotIn("Traceback", result.stderr)
         self.assertFalse(self.project.path("data/knowledge-reviews").exists())
+
+    def test_case_variant_packet_directory_rejected_while_exact_case_stays_idempotent(self):
+        first = narrative_packets.prepare(self.project, self.source_id, "fixture", "narr-case")
+        self.assertEqual(
+            narrative_packets.prepare(self.project, self.source_id, "fixture", "narr-case"),
+            first,
+        )
+        with self.assertRaisesRegex(JebError, "different filename casing"):
+            narrative_packets.prepare(self.project, self.source_id, "fixture", "Narr-Case")

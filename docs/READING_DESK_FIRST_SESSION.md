@@ -9,7 +9,7 @@ explanations and historical evidence are not available in this collection yet.**
 
 ## 1. Start the desk
 
-On this Windows computer:
+On Windows:
 
 1. Open the `Jasam-Biblija` project folder in File Explorer.
 2. Double-click **start-reading-demo.cmd**. Leave its terminal window open.
@@ -17,6 +17,16 @@ On this Windows computer:
    **http://127.0.0.1:5187/#desk** in your browser.
 4. Choose **English** in **Language / Jezik** at the top right if you want to
    follow the English button names below. You can switch back at any time.
+
+On Linux (including Fedora KDE Plasma Wayland):
+
+1. Open a terminal in the `Jasam-Biblija` folder and run `./start-reading-demo.sh`
+   (or install the KDE Application Launcher / Kickoff shortcut once with
+   `./assets/linux/install-desktop-entry.sh`).
+2. Leave the terminal window open; it starts the loopback server and opens
+   **http://127.0.0.1:5187/#desk** automatically via `xdg-open` when a desktop
+   session is active (pass `--no-open` to skip auto-opening).
+3. Choose **English** in **Language / Jezik** at the top right if needed.
 
 The launcher reopens your existing practice workspace and saved notes. It does
 not reset them or install anything. This checkout already has the Python setup;

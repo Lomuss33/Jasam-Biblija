@@ -524,3 +524,38 @@ class HistoricalTests(unittest.TestCase):
             result = query("dossier", paths, {"q": "Luma"})
             self.assertEqual(result["error"], "invalid_historical_input")
             self.assertEqual(result["entities"], [])
+
+    def test_whitespace_filters_invalid_limits_dot_artifact_path_and_native_path(self):
+        from jeb.core import native_path
+        from jeb.historical import artifact_path, extract_artifact
+
+        with self.assertRaisesRegex(JebError, "Unsafe artifact path"):
+            artifact_path(self.base, ".")
+
+        demo = create_demo(self.base / "demo-filters", synthetic=True)
+        workspace = Path(demo["workspace"])
+        mat_only = query(
+            "dossier",
+            {},
+            {"q": "   ", "work": "MAT"},
+            workspace=workspace,
+            synthetic=True,
+        )
+        self.assertEqual([item["id"] for item in mat_only["works"]], ["MAT"])
+
+        bad_limit = query(
+            "relations",
+            {},
+            {"limit": True},
+            workspace=workspace,
+            synthetic=True,
+        )
+        self.assertEqual(bad_limit["error"], "invalid_query")
+
+        sample = self.base / "sample-artifact.txt"
+        sample.write_bytes(b"synthetic historical sample")
+        values, _, _ = published_snapshot(workspace, synthetic=True)
+        artifact = {**values["registry"]["artifacts"][0], "relative_path": sample.name}
+        with patch("jeb.historical.native_path", wraps=native_path) as wrapped:
+            extract_artifact(artifact, self.base, synthetic=True)
+        self.assertTrue(wrapped.called)

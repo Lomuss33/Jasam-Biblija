@@ -393,3 +393,13 @@ class ReviewAssistanceTests(WorkspaceTest):
         self.assertEqual(process.returncode, 2)
         self.assertNotIn("Traceback", process.stderr)
         self.assertEqual(all_decisions(self.project), {})
+
+    def test_case_variant_packet_directory_rejected_while_exact_case_stays_idempotent(self):
+        self.critique()
+        first = prepare(self.project, self.proposal["proposal_id"], "assist-case")
+        self.assertEqual(
+            prepare(self.project, self.proposal["proposal_id"], "assist-case"),
+            first,
+        )
+        with self.assertRaisesRegex(JebError, "different filename casing"):
+            prepare(self.project, self.proposal["proposal_id"], "Assist-Case")

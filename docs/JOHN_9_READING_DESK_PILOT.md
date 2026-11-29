@@ -342,6 +342,7 @@ a populated John 9 research tool. Plan the necessary exact-edition and source
 research separately; this documentation step acquires no content or rights.
 
 Related: [product direction](READING_DESK_PRODUCT_DIRECTION.md),
+[John 9 exact-edition readiness plan](sources/JOHN_9_SOURCE_READINESS_PLAN.md),
 [bank implementation plan](KNOWLEDGE_BANK_IMPLEMENTATION_PLAN.md),
 [historical processing contract](HISTORICAL_TEXTS_PIPELINE.md),
 [rights policy](RIGHTS_POLICY.md) and [next tasks](../NEXT_STEPS.md).

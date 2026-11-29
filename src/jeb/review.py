@@ -11,6 +11,7 @@ from jeb.core import (
     digest,
     file_id,
     latin_tree,
+    native_path,
     read_json,
     require,
     validate_schema,
@@ -51,16 +52,19 @@ def decision_item(project: Project, decision: dict) -> tuple[dict, dict]:
 
 def all_decisions(project: Project) -> dict[str, dict]:
     result = {}
-    directory = project.path("data/approved")
+    directory = native_path(project.path("data/approved"))
     if directory.exists():
         for path in sorted(directory.glob("*.json")):
-            decision = read_json(path)
+            decision = read_json(project.path(f"data/approved/{path.name}"))
             # Historical decisions can be stale. Validate current heads at use time;
             # otherwise an old policy would prevent a new decision superseding them.
             validate_schema("decision", decision)
             latin_tree(decision)
             require(path.stem == decision["decision_id"], "Decision filename/ID mismatch")
-            require(decision["decision_id"] not in result, "Duplicate decision")
+            require(
+                decision["decision_id"].casefold() not in {used.casefold() for used in result},
+                "Duplicate decision, including a filename case variant",
+            )
             result[decision["decision_id"]] = decision
     return result
 
@@ -103,14 +107,29 @@ def apply(project: Project, path: Path) -> dict:
     value = read_json(path)
     validate_schema("decisions", value)
     existing = all_decisions(project)
+    used_folded = {used.casefold() for used in existing}
+    approved_dir = native_path(project.path("data/approved"))
+    existing_stems = (
+        {entry.stem.casefold(): entry.stem for entry in approved_dir.glob("*.json")}
+        if approved_dir.exists()
+        else {}
+    )
     additions = {}
+    additions_folded = set()
     for decision in value["decisions"]:
         decision_item(project, decision)
+        decision_id = decision["decision_id"]
+        folded = decision_id.casefold()
         require(
-            decision["decision_id"] not in existing and decision["decision_id"] not in additions,
+            folded not in used_folded and folded not in additions_folded,
             "Decision ID already used; preserve history and create a new decision",
         )
-        additions[decision["decision_id"]] = decision
+        require(
+            folded not in existing_stems or existing_stems[folded] == decision_id,
+            "Existing decision file has different filename casing; use its exact spelling",
+        )
+        additions[decision_id] = decision
+        additions_folded.add(folded)
     heads(existing | additions)
     # Validate the whole submitted set before persisting any decision.
     for decision in additions.values():

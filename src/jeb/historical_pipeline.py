@@ -37,6 +37,7 @@ from jeb.historical import (
 LAYERS = ("registry", "index", "groups", "dossiers")
 MAX_SNAPSHOT_BYTES = 128 * 1024 * 1024
 MAX_RETAINED_PROJECTION_BYTES = 128 * 1024 * 1024
+MAX_CONTEXT_CHARS = 200
 
 
 def workspace_path(workspace: Path, relative: str = "") -> Path:
@@ -222,6 +223,72 @@ def verify_projection(workspace: Path, cache_hash: str, *, synthetic: bool = Fal
         "projection_file": cached["projection_file"],
         "verified_candidates": len(cached["candidates"]),
         "locator_verification": "retained_projection",
+    }
+
+
+def candidate_context(
+    workspace: Path,
+    cache_hash: str,
+    candidate_id: str,
+    *,
+    context_chars: int = 40,
+    synthetic: bool = False,
+) -> dict:
+    """Inspect one candidate's bounded literal context from a retained synthetic projection."""
+    require(synthetic, "Candidate context inspection requires --synthetic")
+    require(
+        isinstance(candidate_id, str)
+        and candidate_id == candidate_id.strip()
+        and 1 <= len(candidate_id) <= 200,
+        "Invalid candidate ID",
+    )
+    require(
+        isinstance(context_chars, int)
+        and not isinstance(context_chars, bool)
+        and 0 <= context_chars <= MAX_CONTEXT_CHARS,
+        f"Context window must be between 0 and {MAX_CONTEXT_CHARS} characters",
+    )
+    state, registry = load_checkpoint(workspace, synthetic=synthetic)
+    require(state["synthetic"], "Candidate context inspection requires a synthetic pipeline")
+    cached = extraction_cache(workspace, cache_hash)
+    require(
+        cached["artifact_id"] in {item["id"] for item in registry["artifacts"]},
+        "Foreign extraction artifact",
+    )
+    retained = cached.get("schema_version") == "2.0"
+    base = {
+        "read_only": True,
+        "synthetic": True,
+        "releasable": False,
+        "proposal_only": True,
+        "authoritative": False,
+        "approvals_created": 0,
+        "decisions_created": 0,
+        "artifact_id": cached["artifact_id"],
+        "cache_sha256": cache_hash,
+        "projection_retained": retained,
+        "provenance": cached["provenance"],
+    }
+    if not retained:
+        return {**base, "error": "projection_not_retained"}
+    candidate = next((item for item in cached["candidates"] if item["id"] == candidate_id), None)
+    if candidate is None:
+        return {**base, "error": "candidate_not_found", "candidate_id": candidate_id}
+    text = projection_text(workspace, cached["projection_file"])
+    start, end = candidate["start"], candidate["end"]
+    context_start = max(0, start - context_chars)
+    context_end = min(len(text), end + context_chars)
+    return {
+        **base,
+        "projection_file": cached["projection_file"],
+        "locator_verification": "retained_projection",
+        "context_chars": context_chars,
+        "context_start": context_start,
+        "context_end": context_end,
+        "prefix": text[context_start:start],
+        "exact": text[start:end],
+        "suffix": text[end:context_end],
+        "candidate": candidate,
     }
 
 
