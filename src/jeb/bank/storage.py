@@ -20,6 +20,7 @@ from jeb.core import (
     JebError,
     canonical,
     digest,
+    json_loads,
     latin,
     read_bytes,
     require,
@@ -47,8 +48,6 @@ def timestamp(value: str) -> datetime:
 
 
 def document(path: Path) -> dict:
-    from jeb.core import json_loads
-
     return json_loads(read_bytes(safe_path(path), MAX_FILE_BYTES).decode("utf-8"))
 
 
@@ -131,7 +130,7 @@ def head_at(root: Path) -> dict | None:
 def snapshot_at(path: Path, workspace: dict) -> dict:
     """Bind exact file bytes, including unchanged records' original spelling."""
     manifest_bytes = read_bytes(safe_path(path / "manifest.json"), MAX_FILE_BYTES)
-    manifest = document(path / "manifest.json")
+    manifest = json_loads(manifest_bytes.decode("utf-8"))
     validate_schema(format_schema("transaction", workspace["schema_version"]), manifest)
     require(manifest["transaction_id"] == path.name, "Transaction directory ID mismatch")
     local_workspace, records, bodies = load_snapshot(
@@ -139,8 +138,9 @@ def snapshot_at(path: Path, workspace: dict) -> dict:
     )
     expected_workspace = {**workspace, "schema_version": "1.0"}
     require(local_workspace == expected_workspace, "Snapshot workspace metadata changed")
+    workspace_bytes = read_bytes(safe_path(path / "workspace.json"), MAX_FILE_BYTES)
     file_hashes = {}
-    byte_count = len(manifest_bytes) + (path / "workspace.json").stat().st_size
+    byte_count = len(manifest_bytes) + len(workspace_bytes)
     for identity, record in records.items():
         directory = path / "records" / identity
         raw = read_bytes(directory / "record.json", MAX_FILE_BYTES)
@@ -160,7 +160,7 @@ def snapshot_at(path: Path, workspace: dict) -> dict:
         latin(record["reason"], "revision reason")
     content_digest = digest(
         {
-            "workspace": sha256(read_bytes(path / "workspace.json", MAX_FILE_BYTES)),
+            "workspace": sha256(workspace_bytes),
             "files": file_hashes,
         }
     )
@@ -372,6 +372,8 @@ def save_record(
         and set(content) == {"kind", "title", "data", "visibility", "processing_state"},
         "Input requires exactly kind/title/data/visibility/processing_state",
     )
+    require(isinstance(actor, str) and bool(actor.strip()), "An actor ID is required")
+    latin(actor, "actor ID")
     require(bool(reason.strip()), "A revision reason is required")
     latin(reason, "revision reason")
     with writer_lock(root):

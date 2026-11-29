@@ -96,15 +96,25 @@ def validate_view(value: dict, state: dict) -> None:
             )
 
 
-def check_item(value: dict, state: dict, view_id: str) -> tuple[dict, dict]:
+def check_item(
+    value: dict, state: dict, view_id: str, *, _views: dict | None = None
+) -> tuple[dict, dict]:
     validate_schema("reading-item-v1", value)
     latin(value["text"], "private reading item")
     require(value["view_ref"]["record_id"] == view_id, "Foreign reading view")
-    prior = resolve(value["view_ref"], "article", state["revisions"])
-    old_view = document(prior["body"])
-    require(old_view["document_type"] == "reading_view", "Reference is not a reading view")
-    validate_view(old_view, state)
-    passage = next((p for p in old_view["passages"] if p["id"] == value["passage_id"]), None)
+    view_key = (value["view_ref"]["record_id"], value["view_ref"]["revision_id"])
+    cached = _views.get(view_key) if _views is not None else None
+    if cached is not None:
+        old_view, passages = cached
+    else:
+        prior = resolve(value["view_ref"], "article", state["revisions"])
+        old_view = document(prior["body"])
+        require(old_view["document_type"] == "reading_view", "Reference is not a reading view")
+        validate_view(old_view, state)
+        passages = {p["id"]: p for p in old_view["passages"]}
+        if _views is not None:
+            _views[view_key] = (old_view, passages)
+    passage = passages.get(value["passage_id"])
     require(passage is not None, "Unknown reading passage")
     target = source(state, passage)
     if value["anchor"] is not None:
@@ -141,10 +151,11 @@ def loaded(state: dict) -> dict:
     validate_view(value, state)
     reference = binding(state["revisions"][(record["id"], record["revision_id"])])
     items = []
+    views_cache = {}
     for item_record, doc in articles:
         if doc["document_type"] != "reading_item":
             continue
-        old_view, passage = check_item(doc, state, record["id"])
+        old_view, passage = check_item(doc, state, record["id"], _views=views_cache)
         required_sources = [passage["source_ref"]["record_id"]] if passage["source_ref"] else []
         require(
             item_record["data"]
@@ -459,8 +470,6 @@ def create_backup(root: Path, output: Path, *, synthetic: bool) -> dict:
 
 def restore_backup(input_path: Path, destination: Path, *, synthetic: bool) -> dict:
     require(synthetic, "Reading restore requires --synthetic")
-    with backup.checked_backup(input_path) as (_, _, state):
-        loaded(state)
-    result = backup.restore(input_path, destination)
+    result = backup.restore(input_path, destination, check_state=loaded)
     load(destination, synthetic=synthetic)
     return result

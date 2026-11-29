@@ -364,7 +364,10 @@ class WorkbenchTests(WorkspaceTest):
         self.assertIn("Inspection report saved", result.stdout)
         self.assertEqual(all_decisions(self.project), {})
 
-    @skipUnless(os.name == "nt", "Windows repository launcher")
+    @skipUnless(
+        os.name == "nt" and (REPO / ".venv/Scripts/python.exe").exists(),
+        "Windows repository launcher with local .venv",
+    )
     def test_windows_launcher_uses_repo_venv_from_another_working_directory(self):
         command = f'"{os.environ.get("COMSPEC", "cmd.exe")}" /d /s /c ""{REPO / "jeb.cmd"}" status"'
         result = subprocess.run(
@@ -396,3 +399,21 @@ class WorkbenchTests(WorkspaceTest):
         self.assertEqual(result.returncode, 2, result.stderr)
         self.assertIn("three setup commands in README", result.stdout)
         self.assertFalse((folder / ".venv").exists())
+
+    def test_visible_escapes_non_bmp_and_saved_work_ignores_research_for_limit(self):
+        from jeb.core import digest as core_digest
+
+        self.assertEqual(workbench.visible("a\x00\U000e0001b"), r"a\u0000\U000e0001b")
+        first = self.import_test_response()
+        research = {
+            "task": "research",
+            "packet_id": "res-packet",
+            "source_id": self.source_id,
+        }
+        res_path = self.project.path(
+            f"data/knowledge-proposals/res-packet/responses/{core_digest(research)}.json"
+        )
+        write_json(res_path, research)
+        with patch("jeb.workbench.MAX_ITEMS", 1):
+            items = workbench.saved_work(self.project)
+        self.assertEqual([item.key for item in items], [first["proposal_id"]])

@@ -6,12 +6,18 @@ After the one-time README setup, open the repository terminal and run:
 .\jeb.cmd
 ```
 
+On Linux (including Fedora KDE Wayland), run:
+
+```sh
+./jeb.sh
+```
+
 This opens a numbered menu. Enter a task number; `0` goes back or exits. Blank
-input/EOF cancels rather than selecting a task. The Windows launcher uses this
-repository's `.venv` without activation, execution-policy changes or global
-installs. It also works when called by its full path from another folder.
-If the environment is missing, it points to the three README setup commands and
-installs nothing automatically.
+input/EOF cancels rather than selecting a task. `jeb.cmd` (Windows) and `jeb.sh`
+(Linux/POSIX) use this repository's `.venv` without activation, execution-policy
+changes or global installs. They also work when called by full path from another
+folder. If the environment is missing, they point to the README setup commands and
+install nothing automatically.
 
 For Linux or an installed Python environment, use `.venv/bin/python -m jeb work`
 or `jeb work`. The terminal tasks are part of the same installable CLI.

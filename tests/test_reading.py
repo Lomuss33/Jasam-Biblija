@@ -100,6 +100,25 @@ class ReadingTests(unittest.TestCase):
         with self.assertRaises(JebError):
             reading.restore_backup(archive, restored, synthetic=True)
 
+    def test_restore_rejects_non_reading_bank_without_creating_destination_and_caches_view(self):
+        for index in range(3):
+            reading.save(self.root, self.payload(text=f"Note {index}"), synthetic=True)
+        with patch.object(reading, "validate_view", wraps=reading.validate_view) as checked:
+            loaded = reading.view(self.root, synthetic=True)
+        self.assertEqual(len(loaded["items"]), 3)
+        self.assertEqual(checked.call_count, 2)
+
+        plain = self.base / "plain-v3"
+        storage.initialize(plain, "Ordinary synthetic bank", "3.0")
+        archive = self.base / "plain.zip"
+        from jeb.bank import backup
+
+        backup.create(plain, archive)
+        destination = self.base / "rejected-restore"
+        with self.assertRaisesRegex(JebError, "exactly one view"):
+            reading.restore_backup(archive, destination, synthetic=True)
+        self.assertFalse(destination.exists())
+
     def test_retries_are_idempotent_even_after_editing_and_reused_ids_cannot_change_content(self):
         request = self.payload()
         first = reading.save(self.root, request, synthetic=True)

@@ -2,7 +2,17 @@
 
 from __future__ import annotations
 
-from jeb.core import Project, digest, read_bytes, read_json, require, sha256, write_json
+from jeb.core import (
+    Project,
+    digest,
+    file_id,
+    native_path,
+    read_bytes,
+    read_json,
+    require,
+    sha256,
+    write_json,
+)
 from jeb.fetch import MAX_DOWNLOAD
 from jeb.normalize import normalize_book
 from jeb.parse.transcript import parse_bytes
@@ -25,6 +35,7 @@ def rebuild(project: Project, source_id: str, *, normalized: bool) -> dict[str, 
 
 
 def ingest(project: Project, source_id: str, *, normalized: bool) -> dict:
+    file_id(source_id)
     stage = "normalized" if normalized else "transcribed"
     try:
         books = rebuild(project, source_id, normalized=normalized)
@@ -48,7 +59,7 @@ def ingest(project: Project, source_id: str, *, normalized: bool) -> dict:
 
 def load_corpus(project: Project, source_id: str) -> dict[str, dict]:
     books = rebuild(project, source_id, normalized=True)
-    directory = project.path(f"data/normalized/{source_id}")
+    directory = native_path(project.path(f"data/normalized/{source_id}"))
     require(directory.is_dir(), "No normalized corpus; run jeb normalize first")
     require(
         {p.name for p in directory.iterdir()} == {f"{b}.json" for b in books},
