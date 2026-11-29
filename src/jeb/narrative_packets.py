@@ -66,6 +66,15 @@ def _make_packet(project: Project, source_id: str, selection: str, packet_id: st
 
 def prepare(project: Project, source_id: str, selection: str, packet_id: str) -> dict:
     packet = _make_packet(project, source_id, selection, packet_id)
+    parent = native_path(project.path("data/narrative-proposals"))
+    require(
+        not parent.exists()
+        or not any(
+            entry.name.casefold() == packet_id.casefold() and entry.name != packet_id
+            for entry in parent.iterdir()
+        ),
+        "Existing narrative proposal directory has different filename casing; use its exact spelling",
+    )
     write_json(
         project.path(f"data/narrative-proposals/{packet_id}/input.json"), packet, replace=False
     )

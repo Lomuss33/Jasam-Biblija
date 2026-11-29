@@ -267,6 +267,28 @@ class ReviewAndExportTests(WorkspaceTest):
         with self.assertRaisesRegex(JebError, "Stale index"):
             search(self.project, "covik", self.source_id)
 
+    def test_case_variant_decision_ids_are_rejected(self):
+        proposal = self.import_test_response()
+        first = self.decision(proposal, decision_id="dec-one")
+        self.apply_test_decisions([first])
+        variant = self.decision(proposal, decision_id="Dec-One")
+        variant["supersedes"] = "dec-one"
+        with self.assertRaisesRegex(JebError, "already used"):
+            self.apply_test_decisions([variant])
+
+        batch_a = self.decision(proposal, decision_id="dec-two")
+        batch_b = self.decision(proposal, decision_id="Dec-Two")
+        batch_b["supersedes"] = "dec-two"
+        with self.assertRaisesRegex(JebError, "already used"):
+            self.apply_test_decisions([batch_a, batch_b])
+
+        if not self.project.path("data/approved/Dec-One.json").exists():
+            duplicate = copy.deepcopy(first)
+            duplicate["decision_id"] = "Dec-One"
+            write_json(self.project.path("data/approved/Dec-One.json"), duplicate)
+            with self.assertRaisesRegex(JebError, "case variant"):
+                all_decisions(self.project)
+
 
 class KnowledgeTests(WorkspaceTest):
     def test_personal_reflection_and_creative_drafts_stay_separate(self):
