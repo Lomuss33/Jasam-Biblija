@@ -79,7 +79,7 @@ before `review`.
 After `python -m jeb demo`, the following preparation command works locally:
 
 ```powershell
-.\.venv\Scripts\python.exe -m jeb --root dist/demo --synthetic review assist prepare --proposal fixture-modernize-v1-40b78ddaba32f24c --packet-id fixture-review-v1
+.\.venv\Scripts\python.exe -m jeb --root dist/demo --synthetic review assist prepare --proposal fixture-modernize-v1-42d9ed4eda7c367f --packet-id fixture-review-v1
 ```
 
 The current packet is 32,414 bytes. An actual Codex critique of its four original

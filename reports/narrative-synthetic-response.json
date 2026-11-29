@@ -328,7 +328,7 @@
     }
   ],
   "packet_id": "fixture-narrative-v1",
-  "packet_sha256": "a1624156c28bb4ced94a32254ac5f2c30f725520526cfd34624f2f3ff594978c",
+  "packet_sha256": "e342b5ece31c9e520153ec3e9c440de777a230083ea0e97d1b5df494531c1fe2",
   "review_state": "unreviewed",
   "schema_version": "1.0",
   "source_id": "synthetic-v1",
