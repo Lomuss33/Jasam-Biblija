@@ -6,6 +6,22 @@ priorities below remain unchanged.
 
 # Current product priority — reading and research usability, 2026-11-19
 
+## Bounded John 9 exact-edition/source-readiness plan — 2026-11-28
+
+Completed the bounded readiness plan at
+`docs/sources/JOHN_9_SOURCE_READINESS_PLAN.md` strictly from existing repository
+evidence (`sources/registry.yaml`, `sources/lock.json`,
+`sources/assessments/crosswire-srkdijekav.json`, and existing `docs/sources/`
+research). It maps the five candidate witnesses/scans, the `DE` admission and
+lock gates, and the seven John 9 pilot destinations without inventing verses,
+altering rights/review gates, or expanding the five-book scope.
+
+**Next small task:** locate and record the exact NT leaf/printed-page numbers
+for `JHN 9` in the Pešta 1868 BFBS scan (`svetopismostaro00daniuoft`, after
+`n740.jpg`) and in Škarić `slog 10 (1861)` alongside the already-queued
+`JHN 1:1–5` check, keeping text uningested until `DE` exact-edition and
+component-rights review is completed.
+
 ## Changed-view and removed-passage draft recovery — 2026-11-20
 
 The documented next writing slice is implemented. A changed view or removed
