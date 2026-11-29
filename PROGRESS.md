@@ -7,7 +7,7 @@ Checks on `fix/issue-26-ingestion-sword-safety` (merged with `main` `75b97d4` / 
 - `.venv/bin/python -m ruff check src tests` -> `All checks passed!`
 - `.venv/bin/python -m ruff format --check src tests` -> `75 files already formatted`
 - `.venv/bin/python -m jeb validate --stage schemas` -> `{"valid_schemas": 62}`
-- `.venv/bin/python -m unittest discover -s tests -v` -> `Ran 462 tests in 100.533s`, `OK (skipped=7)` (Windows-specific tests skipped on Linux)
+- `.venv/bin/python -m unittest discover -s tests -v` -> `Ran 462 tests in 100.533s`, `OK (skipped=7)` (plus `.venv/bin/python -m unittest tests.test_fetch -v` `17` passed in `0.003s` after switching mocked `project.path` values in `tests/test_fetch.py` to real temporary `Path` objects for Windows `native_path`)
 - `git diff --check` -> exit `0`
 
 ## Bank search, migration plan, simulation, storage, and evidence hardening (#25) — 2026-11-28
