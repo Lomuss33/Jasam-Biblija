@@ -1,3 +1,27 @@
+## Knowledge-bank viewer incoming backlinks and error feedback — 2026-11-28
+
+Extended the opt-in read-only Knowledge Bank viewer (`web/server.mjs` and
+`web/app.js`) without adding writes, arbitrary paths, or historical body leaks:
+
+- `bankLinks()` in `web/server.mjs` now derives incoming `claims` on `entity`
+  records (`applies_to_current_subject`) and incoming `evidence` on `source`
+  records (`applies_to_current_source` plus linked `claim` reference).
+- `renderBankLinks()` and `bankDetailText()` in `web/app.js` render those
+  incoming links safely via text nodes and `data-bank-related` navigation,
+  preserving current-versus-historical revision distinctions.
+- `renderKnowledge()` now surfaces clear error messages on failed search/detail
+  fetches and uses a request counter to ignore stale modal responses; both bank
+  and historical modal opens reset `.reader-layout.scrollTop` to `0`.
+
+Actual checks on branch `feat/issue-3-bank-viewer-backlinks`:
+
+- `node --check web/server.mjs web/app.js web/server.test.mjs`: passed.
+- `npm run test:web`: 18/18 passed (5.256 s), including a new test covering
+  incoming entity/source backlinks, current vs. historical revision flags, and
+  POST rejection.
+- `.venv/bin/python -m ruff check src tests`, `.venv/bin/python -m ruff format --check src tests`,
+  `.venv/bin/python -m jeb validate --stage schemas`, and `git diff --check`: passed.
+
 ## Reading desk trail cleanup, diacritic-aware search and connection-editor fixes — 2026-11-28
 
 Fixed four concrete navigation, search and draft-form defects in `web/reading.js`
