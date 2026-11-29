@@ -253,6 +253,9 @@ class ReviewAndExportTests(WorkspaceTest):
         self.assertEqual(len(matches), 1)
         self.assertEqual(matches[0]["book_id"], "GEN")
         self.assertEqual(search(self.project, "' OR 1=1 --", self.source_id), [])
+        for blank in ("", "   \t\n"):
+            with self.assertRaisesRegex(JebError, "must not be blank"):
+                search(self.project, blank, self.source_id)
         write_json(self.project.path(f"data/normalized/{self.source_id}/PSA.json"), {})
         with self.assertRaises(JebError):
             build_index(self.project, self.source_id)
