@@ -1,3 +1,15 @@
+## Bank search, migration plan, simulation, storage, and evidence hardening (#25) — 2026-11-28
+
+Fixed authored-text extraction (`_data_strings`), NFD/NFC + Croatian/Bosnian diacritic folding (`_fold_text`), and query/limit validation in `jeb.bank.search`; enforced `safe_path`/`native_path` and non-blank path checks across `decision.validate`, `migration.write_plan`, `simulation.simulate`, and `evidence._publish`; raised `JebError` on invalid migration plans and verified full plan fields in `migration.verify_plan`; avoided `plan_path` and `snapshot_at` duplicate file reads; capped synthetic migration workspace titles to 500 chars and checked `storage.layout` before `writer_lock` in `simulation.simulate`; and rejected whitespace-only actors in `storage.save_record`. Added regression tests across `test_bank_search.py`, `test_bank_decision.py`, `test_bank_migration.py`, `test_bank_simulation.py`, `test_bank_storage.py`, and `test_bank_evidence.py`.
+
+Checks on `fix/issue-25-bank-search-plan-simulation` (merged with `main` `70748c4` / PR `#24`):
+
+- `.venv/bin/python -m ruff check src tests` -> `All checks passed!`
+- `.venv/bin/python -m ruff format --check src tests` -> `75 files already formatted`
+- `.venv/bin/python -m jeb validate --stage schemas` -> `{"valid_schemas": 62}`
+- `.venv/bin/python -m unittest discover -s tests -v` -> `Ran 457 tests in 104.050s`, `OK (skipped=7)` (Windows-specific tests skipped on Linux)
+- `git diff --check` -> exit `0`
+
 ## Case-insensitive protected-form detection, batch ID guard, and source assessment native_path (#22) — 2026-11-28
 
 Updated `batch.automatic_flags()` to match the protected literal forms (`svjet`, `vrjeme`, `covik`, `razumit`) with `re.IGNORECASE` so capitalized and case-altered occurrences trigger `"protected_form_changed"`, guarded `batch.prepare()` against differently-cased existing directories under `data/batches` while keeping exact-case calls idempotent, and wrapped `sources/assessments` with `native_path(...)` in `sources.audit()`. Added regression tests in `tests/test_editorial.py` and `tests/test_source_assessment.py`.

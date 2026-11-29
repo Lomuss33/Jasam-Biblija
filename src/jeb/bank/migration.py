@@ -4,7 +4,16 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from jeb.core import atomic_write, canonical, digest, json_loads, read_bytes, require
+from jeb.core import (
+    JebError,
+    atomic_write,
+    canonical,
+    digest,
+    json_loads,
+    native_path,
+    read_bytes,
+    require,
+)
 
 from .storage import read_managed
 from .validation import safe_path
@@ -86,23 +95,35 @@ def plan(root: Path) -> dict:
 def write_plan(root: Path, output: Path) -> dict:
     """Write a no-clobber report outside the source bank."""
     root = safe_path(root)
-    output = Path(output).absolute()
+    require(bool(str(output).strip()), "Migration report path must not be blank")
+    output = safe_path(Path(output))
     require(not output.is_relative_to(root), "Migration report must be outside bank-root")
-    require(not output.exists(), "Migration report already exists")
+    output_native = native_path(output)
+    require(
+        not output_native.exists() and not output_native.is_symlink(),
+        "Migration report already exists",
+    )
     report = plan(root)
     atomic_write(output, canonical(report), replace=False)
     return {"output": str(output), **report}
 
 
-def verify_plan(root: Path, input_path: Path) -> dict:
+def verify_plan(
+    root: Path,
+    input_path: Path,
+    *,
+    report: dict | None = None,
+    current: dict | None = None,
+) -> dict:
     """Verify that a saved plan still describes the current v2 source HEAD."""
     root = safe_path(root)
     input_path = safe_path(Path(input_path))
     require(not input_path.is_relative_to(root), "Migration report must be outside bank-root")
-    try:
-        report = json_loads(read_bytes(input_path, MAX_REPORT_BYTES).decode("utf-8"))
-    except (UnicodeError, ValueError) as exc:
-        raise ValueError(f"Invalid migration report: {exc}") from exc
+    if report is None:
+        try:
+            report = json_loads(read_bytes(input_path, MAX_REPORT_BYTES).decode("utf-8"))
+        except (UnicodeError, ValueError) as exc:
+            raise JebError(f"Invalid migration report: {exc}") from exc
     require(isinstance(report, dict), "Migration report must be an object")
     require(
         report.get("mode") == "dry_run"
@@ -112,8 +133,16 @@ def verify_plan(root: Path, input_path: Path) -> dict:
         and report.get("writable") is False,
         "Unsupported migration report",
     )
-    current = plan(root)
-    for field in ("source_workspace_id", "source_head", "source_records_sha256"):
+    current = current if current is not None else plan(root)
+    for field in (
+        "source_workspace_id",
+        "source_head",
+        "source_records_sha256",
+        "counts",
+        "records",
+        "external_inputs",
+        "approvals_created",
+    ):
         require(report.get(field) == current[field], f"Migration report is stale: {field}")
     return {
         "valid_plan": True,
