@@ -8,6 +8,7 @@ import os
 import re
 import tempfile
 import unicodedata
+from functools import lru_cache
 from importlib.resources import files
 from pathlib import Path
 from typing import Any
@@ -133,12 +134,28 @@ def write_json(path: Path, data: Any, *, replace: bool = True, sync: bool = True
 
 def inside(root: Path, relative: str | Path) -> Path:
     root = root.resolve()
-    path = root / relative
+    candidate = Path(relative)
+    if candidate.is_absolute():
+        # Match unresolved/short absolute prefixes (e.g. Windows 8.3 RUNNER~1) to resolved root.
+        tail: tuple[str, ...] | None = None
+        cursor = candidate
+        parts: list[str] = []
+        while True:
+            if cursor.resolve() == root and not native_path(cursor).is_symlink():
+                tail = tuple(reversed(parts))
+            if cursor == cursor.parent:
+                break
+            parts.append(cursor.name)
+            cursor = cursor.parent
+        path = root.joinpath(*tail) if tail is not None else root / candidate
+    else:
+        path = root / candidate
     require(path.resolve().is_relative_to(root), f"Path escapes project: {relative}")
     current = path
-    while current != root:
+    while current != root and current != current.parent:
         require(not native_path(current).is_symlink(), f"Symlink path forbidden: {current}")
         current = current.parent
+    require(current == root, f"Path escapes project: {relative}")
     return path
 
 
@@ -166,12 +183,28 @@ def file_id(value: str) -> str:
     return value
 
 
+_NON_PRINTABLE_ASCII = re.compile(r"[^\x20-\x7e\n\t\r]")
+
+
+@lru_cache(maxsize=4096)
+def _non_ascii_status(char: str) -> tuple[bool, bool]:
+    """Return `(is_disallowed_control, is_non_latin_letter)` for one character."""
+    category = unicodedata.category(char)
+    return (
+        category.startswith("C") and char not in "\n\t\r",
+        category.startswith("L") and "LATIN" not in unicodedata.name(char, ""),
+    )
+
+
 def latin(text: str, context: str = "authored text") -> None:
-    for char in text:
-        category = unicodedata.category(char)
-        require(not category.startswith("C") or char in "\n\t\r", f"Control character in {context}")
+    if _NON_PRINTABLE_ASCII.search(text) is None:
+        return
+    for match in _NON_PRINTABLE_ASCII.finditer(text):
+        char = match.group(0)
+        is_control, is_non_latin = _non_ascii_status(char)
+        require(not is_control, f"Control character in {context}")
         require(
-            not category.startswith("L") or "LATIN" in unicodedata.name(char, ""),
+            not is_non_latin,
             f"Unsupported display-script character U+{ord(char):04X} in {context}",
         )
 
@@ -188,11 +221,18 @@ def latin_tree(value: Any, context: str = "authored metadata") -> None:
             latin_tree(item, context)
 
 
-def validate_schema(name: str, value: Any) -> None:
+@lru_cache(maxsize=None)
+def _schema_validator(name: str) -> Draft202012Validator:
+    """Load and compile one packaged schema once per process."""
     schema = json_loads(files("jeb").joinpath(f"schemas/{name}.json").read_text("utf-8"))
+    return Draft202012Validator(schema, format_checker=FormatChecker())
+
+
+def validate_schema(name: str, value: Any) -> None:
+    validator = _schema_validator(name)
     try:
         errors = sorted(
-            Draft202012Validator(schema, format_checker=FormatChecker()).iter_errors(value),
+            validator.iter_errors(value),
             key=lambda e: str(list(e.absolute_path)),
         )
     except RecursionError as exc:
