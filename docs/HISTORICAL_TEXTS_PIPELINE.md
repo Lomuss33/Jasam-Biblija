@@ -204,14 +204,18 @@ $pdfHead = Get-Content (Join-Path $pdfWorkspace 'HEAD.json') -Raw | ConvertFrom-
 $pdfManifest = Get-Content (Join-Path $pdfWorkspace "snapshots/$($pdfHead.snapshot_id)/manifest.json") -Raw | ConvertFrom-Json
 $pdfCacheHash = $pdfManifest.extractions[0].cache_sha256
 .\.venv\Scripts\python.exe -m jeb --synthetic historical projection-verify --workspace $pdfWorkspace --cache-sha256 $pdfCacheHash
+.\.venv\Scripts\python.exe -m jeb --synthetic historical candidate-context --workspace $pdfWorkspace --cache-sha256 $pdfCacheHash --candidate-id <candidate-id> --context-chars 40
 ```
 
 Navedena putanja je lokalni originalni PDF smoke primjer zabilježen u PROGRESS-u;
 za vlastiti fixture postavi njegov managed workspace. U naredbu možeš umjesto
 aktualnog hasha unijeti sačuvani stari `extraction_cache_sha256` iz dossier-a ili
-starog manifesta. Rezultat sadrži hashove, veličinu i broj provjerenih kandidata,
-bez ispisivanja cijelog teksta. V1 vraća `projection_not_retained` i exit 2,
-bez tihog dohvaćanja PDF-a. Nema HTTP rute za puni tekst projekcije.
+starog manifesta. `projection-verify` vraća hashove, veličinu i broj provjerenih
+kandidata, bez ispisivanja cijelog teksta. `candidate-context` vraća doslovni
+ograničeni kontekst jednog kandidata (`0–200` znakova prije i poslije raspona) s
+postojećim Unicode offsetima te oznakama `synthetic: true` i `proposal_only: true`.
+V1 vraća `projection_not_retained` i exit 2, bez tihog dohvaćanja PDF-a. Nema
+HTTP rute za puni tekst projekcije ni automatske klasifikacije.
 
 Zadržava se tekstualna projekcija, ne cijeli izvorni PDF, fontovi ili OCR dokaz.
 Izvorni SHA-256 identificira PDF bajtove, ali ih ne arhivira. Ovo ostaje isključivo

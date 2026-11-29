@@ -1,3 +1,27 @@
+## Bounded CLI candidate-context inspection — 2026-11-28
+
+Implemented the deferred read-only CLI inspection command for retained
+synthetic projections in `src/jeb/historical_pipeline.py` (`candidate_context`)
+and wired `jeb --synthetic historical candidate-context` in `src/jeb/cli.py`.
+It validates the checkpoint, extraction cache hash, and retained UTF-8
+projection without re-extracting or invoking `pdftotext`, rejects v1 caches
+(`projection_not_retained`) and missing candidate IDs (`candidate_not_found`)
+with exit code 2, bounds `--context-chars` to `0..200`, and returns literal
+Unicode code-point `prefix`/`exact`/`suffix` slices with explicit `read_only`,
+`synthetic`, `releasable: false`, and `proposal_only: true` labels. No HTTP
+raw-text route, automatic entity classification, or source clearance was added.
+
+Actual checks on branch `feat/issue-1-candidate-context`:
+
+- `.venv/bin/python -m ruff check src tests`: passed.
+- `.venv/bin/python -m ruff format --check src tests`: 75 files formatted.
+- `.venv/bin/python -m jeb validate --stage schemas`: 62 schemas passed.
+- `.venv/bin/python -m unittest tests.test_historical_projection tests.test_historical tests.test_cli -v`:
+  45 passed (10.365 s), including two new tests covering bounded Unicode
+  context slicing, CLI exit codes, v1 rejection, and tampered-blob fail-closed
+  behavior.
+- `git diff --check`: passed.
+
 ## Source candidates, historical demo, knowledge curation, and schema hardening (#32) — 2026-11-28
 
 Guarded `source_candidates.import_batch()` against differently-cased sibling `batch_id` directories, rejected whitespace/control chars in candidate URLs, and returned `.as_posix()` output paths; wrapped `destination.mkdir()` and `inputs.mkdir()` in `historical_demo.create_demo()` with `native_path(...)` and reused `step()["queue"]` instead of re-polling `pipeline_status(...)` on every loop iteration; accumulated folded action IDs in a set, enforced cross-platform sibling directory casing in `knowledge_curation.validate_decisions()`, and avoided duplicate `heads(existing)` computation via `_read_receipts_with_heads()`; tightened `source-candidate-batch.json` URL regex and `narrative-review-decisions.json` non-whitespace IDs and exact 5-check array bounds. Added tests in `tests/test_source_candidates.py` and `tests/test_curation_demo_candidates.py`.
