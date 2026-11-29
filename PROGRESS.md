@@ -1,3 +1,23 @@
+## Linux and Fedora KDE Plasma Wayland launchers and desktop integration (#35) — 2026-11-28
+
+Merged `main` (`6247c54`, PR `#10`) and updated
+`test_jeb_sh_runs_from_another_working_directory_and_via_symlink` in
+`tests/test_linux_launchers.py` to test `jeb.sh` cwd/symlink resolution against
+an isolated temporary repo with a stub `.venv/bin/python` unconditionally (and
+run the end-to-end `REPO / "jeb.sh"` check whenever local `.venv/bin/python`
+exists) so Linux CI (`setup-python`, no `.venv`) exercises symlink/cwd handling
+without failing exit 2.
+Added POSIX/Linux launchers and KDE Plasma Wayland integration without altering Windows launchers or existing editorial gates: `jeb.sh` (symlink-safe, space-safe POSIX equivalent of `jeb.cmd`), `start-reading-demo.sh` (checks Node `>= 22`, `.venv/bin/python`, `PORT`, starts `web/reading-dev.mjs --synthetic`, probes the loopback port and opens the browser via `xdg-open` / `kde-open` / `kioclient` on Wayland/X11 sessions unless `--no-open` / `JEB_NO_OPEN=1` is set, and forwards termination cleanly), `assets/linux/install-desktop-entry.sh` (installs/uninstalls a `desktop-file-validate`-clean XDG `.desktop` entry with `assets/brand/icon.svg` for Kickoff/Dolphin/KRunner), and updated `README.md`, `docs/TERMINAL_WORKFLOW.md`, and `docs/READING_DESK_FIRST_SESSION.md` with Fedora KDE package and usage guidance. Added Linux launcher and XDG desktop-entry tests in `tests/test_linux_launchers.py`.
+
+Checks on `feat/linux-fedora-kde-wayland-usability` after latest edit:
+
+- `sh -n jeb.sh start-reading-demo.sh assets/linux/install-desktop-entry.sh` -> exit `0`
+- `.venv/bin/python -m ruff check src tests` -> `All checks passed!`
+- `.venv/bin/python -m ruff format --check src tests` -> `76 files already formatted`
+- `.venv/bin/python -m jeb validate --stage schemas` -> `{"valid_schemas": 62}`
+- `.venv/bin/python -m unittest tests.test_linux_launchers tests.test_build_archive -v` -> `24` ran in `13.850s`, `OK (skipped=1)` (`4/4` Linux launcher tests passed; earlier full suite before `main` merge ran `443` tests in `146.823s`)
+- `git diff --check` -> exit `0`
+
 ## Reading-dev validation error surfacing, UNC launcher, CSS focus, and script mkdir (#31) — 2026-11-28
 
 Updated `web/reading-dev.mjs` (`prepareReadingWorkspace`) to inspect non-zero exit `stdout` JSON so corrupted/mismatched `dist/reading-desk-demo` workspaces surface `"Existing reading workspace failed validation; it has been preserved."` instead of generic `execFile` failure text; updated `start-reading-demo.cmd` to use `pushd "%~dp0"` / `popd` (handling UNC paths cleanly) and check Node `>= 22`; added `select:focus-visible` and `-120px` offscreen `.skip` offset to `web/style.css`; ensured recursive parent directory creation before `writeFile` in `library/research/acquire-samkhya.mjs` and `library/research/acquire-batch-08.mjs`; and added unit tests in `web/reading-dev.test.mjs`.
