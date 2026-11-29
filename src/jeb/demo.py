@@ -7,7 +7,7 @@ from importlib.resources import files
 from pathlib import Path
 
 from jeb.batch import import_response, prepare
-from jeb.core import Project, atomic_write, digest, sha256, write_json
+from jeb.core import Project, atomic_write, digest, native_path, read_bytes, sha256, write_json
 from jeb.corpus import ingest
 from jeb.export import export
 from jeb.review import report
@@ -23,7 +23,7 @@ def create_workspace(base: Path, destination: Path) -> Project:
     for name in ("collection", "terminology", "name_registry", "modernization_rules"):
         atomic_write(
             destination / f"config/{name}.yaml",
-            original.path(f"config/{name}.yaml").read_bytes(),
+            read_bytes(original.path(f"config/{name}.yaml")),
             replace=False,
         )
     edition = copy.deepcopy(original.edition)
@@ -38,7 +38,7 @@ def create_workspace(base: Path, destination: Path) -> Project:
     write_json(destination / "config/edition.yaml", edition, replace=False)
     atomic_write(
         destination / "docs/EDITORIAL_POLICY.md",
-        original.path("docs/EDITORIAL_POLICY.md").read_bytes(),
+        read_bytes(original.path("docs/EDITORIAL_POLICY.md")),
         replace=False,
     )
     payload = files("jeb").joinpath("assets/synthetic.txt").read_bytes()
@@ -171,7 +171,7 @@ def demo(root: Path) -> dict:
     response_path = project.path("data/batches/fixture-modernize-v1/synthetic-response.json")
     write_json(response_path, response, replace=False)
     proposal_id = f"{packet['batch_id']}-{digest(response)[:16]}"
-    if not project.path(f"data/proposals/{proposal_id}.json").exists():
+    if not native_path(project.path(f"data/proposals/{proposal_id}.json")).exists():
         import_response(project, response_path)
     report(project, proposal_id, "reports/review.md")
     exports = [

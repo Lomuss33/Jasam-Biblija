@@ -109,8 +109,11 @@ def _bindings(receipt: dict) -> None:
     require(used == set(records), "Missing or extraneous curation snapshots")
 
 
-def read_receipts(project: Project) -> dict[str, dict]:
-    receipts = {}
+def _read_receipts_with_heads(
+    project: Project,
+) -> tuple[dict[str, dict], dict[str, tuple[str, dict]]]:
+    receipts: dict[str, dict] = {}
+    used_folded: set[str] = set()
     directory = native_path(project.path("data/knowledge-curation"))
     if directory.exists():
         for path in sorted(directory.glob("*/*.json")):
@@ -124,12 +127,18 @@ def read_receipts(project: Project) -> dict[str, dict]:
                 path.parent.name == key and path.stem == digest(receipt),
                 "Curation receipt filename/hash mismatch",
             )
+            folded = key.casefold()
             require(
-                key.casefold() not in {used.casefold() for used in receipts},
+                folded not in used_folded,
                 "Curation action ID already used, including a filename case variant",
             )
+            used_folded.add(folded)
             receipts[key] = receipt
-    heads(receipts)
+    return receipts, heads(receipts)
+
+
+def read_receipts(project: Project) -> dict[str, dict]:
+    receipts, _ = _read_receipts_with_heads(project)
     return receipts
 
 
@@ -258,11 +267,22 @@ def validate_decisions(project: Project, value: dict) -> dict:
             value["source_id"] in {r["source_id"] for r in registry(project)["sources"]},
             "Unknown curation source ID",
         )
-    records, existing = stored_records(project), read_receipts(project)
+    records = stored_records(project)
+    existing, previous = _read_receipts_with_heads(project)
     validate_targets(existing, records)
     require(
         value["action_id"].casefold() not in {used.casefold() for used in existing},
         "Curation action ID already used; preserve history",
+    )
+    parent = native_path(project.path("data/knowledge-curation"))
+    require(
+        not parent.exists()
+        or not any(
+            entry.name.casefold() == value["action_id"].casefold()
+            and entry.name != value["action_id"]
+            for entry in parent.iterdir()
+        ),
+        "Existing curation directory has different filename casing; use its exact spelling",
     )
     directory = native_path(project.path(f"data/knowledge-curation/{value['action_id']}"))
     require(
@@ -280,7 +300,6 @@ def validate_decisions(project: Project, value: dict) -> dict:
     require(len(canonical(receipt)) <= MAX_RECEIPT, "Curation receipt exceeds 256 KiB bound")
     validate_schema("knowledge-curation-receipt", receipt)
     _bindings(receipt)
-    previous = heads(existing)
     for item in value["items"]:
         key = item_key(item)
         require(
