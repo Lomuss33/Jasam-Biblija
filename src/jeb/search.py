@@ -47,6 +47,8 @@ def build_index(project: Project, source_id: str) -> dict:
 
 
 def search(project: Project, query: str, source_id: str) -> list[dict]:
+    query = query.strip()
+    require(bool(query), "Search query must not be blank")
     artifact = reader(project, source_id, "preview")
     path = project.path("data/index/search.sqlite3")
     require(path.exists(), "No search index; run jeb index first")

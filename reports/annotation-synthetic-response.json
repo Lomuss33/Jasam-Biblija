@@ -245,7 +245,7 @@
     "All contributions remain unreviewed AI-assisted drafts; no owner voice, human approval or expert participation is claimed."
   ],
   "packet_id": "fixture-annotations-v1",
-  "packet_sha256": "15c31c623cc1ebb50149c30af94eef199585da150945a200225ba8813fbabe7d",
+  "packet_sha256": "2d2a79dafcdee3d0cdab98ee046c1e9ad2133f8b974020db37052bcefc74b8d4",
   "review_state": "unreviewed",
   "schema_version": "1.0",
   "source_id": "synthetic-v1",
