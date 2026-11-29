@@ -23,10 +23,15 @@ def safe_path(path: Path) -> Path:
 
 
 def children(path: Path, limit: int) -> list[Path]:
+    path = safe_path(path)
     result = []
     for child in path.iterdir():
         require(len(result) < limit, f"Too many bank entries in {path}")
-        result.append(safe_path(child))
+        require(
+            not child.is_symlink() and not child.is_junction(),
+            f"Linked bank path: {child}",
+        )
+        result.append(child)
     return sorted(result)
 
 

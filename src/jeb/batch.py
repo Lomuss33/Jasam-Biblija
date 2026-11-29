@@ -132,6 +132,15 @@ def prepare(project: Project, source_id: str, batch_id: str, selection: str, tas
     validate_schema("batch-packet", packet)
     latin_tree(packet)
     require(len(str(packet)) <= MAX_PACKET_CHARS, "Packet exceeds practical context bound")
+    parent = native_path(project.path("data/batches"))
+    require(
+        not parent.exists()
+        or not any(
+            entry.name.casefold() == batch_id.casefold() and entry.name != batch_id
+            for entry in parent.iterdir()
+        ),
+        "Existing batch directory has different filename casing; use its exact spelling",
+    )
     write_json(project.path(f"data/batches/{batch_id}/input.json"), packet, replace=False)
     return packet
 
@@ -179,7 +188,9 @@ def automatic_flags(project: Project, source_text: str, proposed: str) -> set[st
     if re.findall(r"\d+", source_text) != re.findall(r"\d+", proposed):
         flags.add("number_changed")
     for word in ("svjet", "vrjeme", "covik", "razumit"):
-        if re.findall(rf"\b{word}\b", source_text) != re.findall(rf"\b{word}\b", proposed):
+        if re.findall(rf"\b{word}\b", source_text, re.IGNORECASE) != re.findall(
+            rf"\b{word}\b", proposed, re.IGNORECASE
+        ):
             flags.add("protected_form_changed")
     for mapping in names(project).values():
         if mapping["status"] == "approved":

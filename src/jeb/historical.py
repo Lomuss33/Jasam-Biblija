@@ -18,6 +18,7 @@ from jeb.core import (
     json_loads,
     latin,
     latin_tree,
+    native_path,
     read_bytes,
     read_json,
     require,
@@ -253,20 +254,26 @@ def artifact_path(root: Path, relative: str | None) -> Path | None:
     if not relative:
         return None
     root = root.resolve()
+    rel_path = Path(relative)
     require(
-        not Path(relative).drive
-        and not Path(relative).root
-        and all(part not in {".", ".."} and ":" not in part for part in Path(relative).parts),
+        bool(rel_path.parts)
+        and not rel_path.drive
+        and not rel_path.root
+        and all(part not in {".", ".."} and ":" not in part for part in rel_path.parts),
         "Unsafe artifact path",
     )
     path = root / relative
     require(
-        not Path(relative).is_absolute() and path.resolve().is_relative_to(root),
+        not rel_path.is_absolute() and path.resolve().is_relative_to(root),
         "Artifact path escapes input root",
     )
     current = path
     while current != root:
-        require(not current.is_symlink() and not current.is_junction(), "Linked artifact path")
+        native_current = native_path(current)
+        require(
+            not native_current.is_symlink() and not native_current.is_junction(),
+            "Linked artifact path",
+        )
         current = current.parent
     return path
 
@@ -370,7 +377,7 @@ def extract_artifact(
         if path is None:
             result["reason"] = "no_local_text"
             return result
-        if not path.is_file():
+        if not native_path(path).is_file():
             result["reason"] = "local_artifact_unavailable"
             return result
         if artifact["status"] in {"rejected", "stale"}:
@@ -501,16 +508,25 @@ def build_entity_groups(index_path: Path, output: Path) -> dict:
 
 
 def entity_groups(index: dict) -> dict:
-    groups = {}
+    groups: dict[str, dict] = {}
+    seen_variants: dict[str, set[str]] = {}
+    seen_artifacts: dict[str, set[str]] = {}
     for candidate in index["candidates"]:
         key = surface_key(candidate["surface"])
-        groups.setdefault(key, {"surface_variants": [], "candidate_ids": [], "artifact_ids": []})
+        if key not in groups:
+            groups[key] = {"surface_variants": [], "candidate_ids": [], "artifact_ids": []}
+            seen_variants[key] = set()
+            seen_artifacts[key] = set()
         group = groups[key]
-        if candidate["surface"] not in group["surface_variants"]:
-            group["surface_variants"].append(candidate["surface"])
+        surface = candidate["surface"]
+        if surface not in seen_variants[key]:
+            seen_variants[key].add(surface)
+            group["surface_variants"].append(surface)
         group["candidate_ids"].append(candidate["id"])
-        if candidate["artifact_id"] not in group["artifact_ids"]:
-            group["artifact_ids"].append(candidate["artifact_id"])
+        artifact_id = candidate["artifact_id"]
+        if artifact_id not in seen_artifacts[key]:
+            seen_artifacts[key].add(artifact_id)
+            group["artifact_ids"].append(artifact_id)
     result = {
         "schema_version": "1.0",
         "index_sha256": sha256(canonical(index)),

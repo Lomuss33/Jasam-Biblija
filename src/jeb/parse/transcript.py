@@ -23,14 +23,14 @@ def parse_bytes(project: Project, source: dict, lock: dict, payload: bytes) -> d
         payload.startswith(HEADER), "Wrong format: expected LF-terminated JEB-TRANSCRIPT/1 header"
     )
     text = payload.decode("utf-8", errors="strict")
-    require(not text.startswith("\ufeff"), "Unexpected BOM")
     require(
         "\r" not in text, "Physical CR/CRLF unsupported; preserve bytes and make a reviewed adapter"
     )
     require(payload.endswith(b"\n"), "Missing final line terminator")
     books: dict[str, dict] = {}
     active = None
-    block_ids: set[str] = set()
+    blocks_by_id: dict[str, dict] = {}
+    block_seen: dict[str, set[str]] = {}
     note_ids: set[str] = set()
     offset = len(HEADER)
     ended = False
@@ -71,20 +71,22 @@ def parse_bytes(project: Project, source: dict, lock: dict, payload: bytes) -> d
                 "annotations": [],
             }
             books[book_id] = active
-            block_ids = set()
+            blocks_by_id = {}
+            block_seen = {}
         elif kind == "block":
             require(active is not None, "Block before book")
-            identifier(record["block_id"])
-            require(record["block_id"] not in block_ids, "Duplicate block ID")
-            block_ids.add(record["block_id"])
-            active["blocks"].append(
-                {
-                    "block_id": record["block_id"],
-                    "kind": record["kind"],
-                    "level": record["level"],
-                    "segment_ids": [],
-                }
-            )
+            block_id = record["block_id"]
+            identifier(block_id)
+            require(block_id not in blocks_by_id, "Duplicate block ID")
+            block_entry = {
+                "block_id": block_id,
+                "kind": record["kind"],
+                "level": record["level"],
+                "segment_ids": [],
+            }
+            blocks_by_id[block_id] = block_entry
+            block_seen[block_id] = set()
+            active["blocks"].append(block_entry)
         elif kind == "segment":
             require(active is not None, "Segment before book")
             reference = {
@@ -108,10 +110,11 @@ def parse_bytes(project: Project, source: dict, lock: dict, payload: bytes) -> d
             require(any(p["type"] == "text" for p in record["parts"]), "Segment has no main text")
             for position, part in enumerate(record["parts"]):
                 if part["type"] == "text":
-                    require(part["block_id"] in block_ids, "Dangling block ID")
-                    block = next(b for b in active["blocks"] if b["block_id"] == part["block_id"])
-                    if segment_id not in block["segment_ids"]:
-                        block["segment_ids"].append(segment_id)
+                    block_id = part["block_id"]
+                    require(block_id in blocks_by_id, "Dangling block ID")
+                    if segment_id not in block_seen[block_id]:
+                        block_seen[block_id].add(segment_id)
+                        blocks_by_id[block_id]["segment_ids"].append(segment_id)
                 else:
                     check_nodes(part["content"])
                     identifier(part["annotation_id"])
