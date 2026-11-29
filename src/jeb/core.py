@@ -136,12 +136,28 @@ def write_json(path: Path, data: Any, *, replace: bool = True) -> None:
 
 def inside(root: Path, relative: str | Path) -> Path:
     root = root.resolve()
-    path = root / relative
+    candidate = Path(relative)
+    if candidate.is_absolute():
+        # Match unresolved/short absolute prefixes (e.g. Windows 8.3 RUNNER~1) to resolved root.
+        tail: tuple[str, ...] | None = None
+        cursor = candidate
+        parts: list[str] = []
+        while True:
+            if cursor.resolve() == root and not native_path(cursor).is_symlink():
+                tail = tuple(reversed(parts))
+            if cursor == cursor.parent:
+                break
+            parts.append(cursor.name)
+            cursor = cursor.parent
+        path = root.joinpath(*tail) if tail is not None else root / candidate
+    else:
+        path = root / candidate
     require(path.resolve().is_relative_to(root), f"Path escapes project: {relative}")
     current = path
-    while current != root:
+    while current != root and current != current.parent:
         require(not native_path(current).is_symlink(), f"Symlink path forbidden: {current}")
         current = current.parent
+    require(current == root, f"Path escapes project: {relative}")
     return path
 
 

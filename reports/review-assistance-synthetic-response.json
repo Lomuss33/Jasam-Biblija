@@ -64,9 +64,9 @@
     "The evidence catalog is empty; no external evidence or source identity was invented."
   ],
   "packet_id": "fixture-review-v1",
-  "packet_sha256": "bcad69b64a11b7ddd9bc9178a014d89c3db98f6ed54fa711c6632f310bfecf7b",
-  "proposal_id": "fixture-modernize-v1-40b78ddaba32f24c",
-  "proposal_sha256": "6efa24fbea129226acc01644fab44b64cc31d1e4615d29f9dd02c83dfeb149cf",
+  "packet_sha256": "eae275be279c9e6d152eb3aaa9923e1b6634d927f5a89eb681ec9f9801519db6",
+  "proposal_id": "fixture-modernize-v1-42d9ed4eda7c367f",
+  "proposal_sha256": "7a62f7e25509db74102625e95e6a888a76505fddb7599e951797d842cca84199",
   "review_state": "unreviewed",
   "reviewer_kind": "ai_assistance",
   "schema_version": "1.0",

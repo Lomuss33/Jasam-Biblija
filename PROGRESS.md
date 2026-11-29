@@ -1,5 +1,10 @@
 ## Cache schema validators and fast-path printable ASCII in `jeb.core.latin` — 2026-11-28
 
+Merged `main` (`6247c54`, PR `#10`) and guarded
+`test_windows_launcher_uses_repo_venv_from_another_working_directory` in
+`tests/test_workbench.py` on `(REPO / ".venv/Scripts/python.exe").exists()` so
+Windows CI (`setup-python`, no `.venv`) skips the repo-`.venv` check cleanly
+instead of exiting 2 while preserving `test_windows_launcher_missing_environment_...`.
 Cached compiled `Draft202012Validator` instances per packaged schema name in
 `src/jeb/core.py` (`_schema_validator`) and added a printable-ASCII regex fast
 path plus per-character `_non_ascii_status` caching in `latin()`. Equivalence
@@ -8,11 +13,37 @@ code points (`U+0000..U+10FFFF`). Added `test_latin_ascii_fast_path_and_control_
 and `test_cached_schema_validator_repeats_consistently` in
 `tests/test_core_and_sources.py`. Offline checks after final edits:
 `.venv/bin/python -m ruff check src tests` (passed), `.venv/bin/python -m ruff
-format --check src tests` (75 files already formatted), `.venv/bin/python -m
+format --check src tests` (`75` files already formatted), `.venv/bin/python -m
 jeb validate --stage schemas` (`62` valid), `.venv/bin/python -m unittest
-discover -s tests -v` (`Ran 441 tests in 114.011s`, `OK (skipped=7)` — down
-from `144.196s` for 439 tests), and `git diff --check` (passed). No schemas,
-policy, rights gates or text decisions changed.
+discover -s tests -v` (`Ran 442 tests in 121.113s`, `OK (skipped=7)`), and
+`git diff --check` (passed). No schemas, policy, rights gates or text decisions changed.
+
+## Refresh stale synthetic fixture hashes and CI workflow — 2026-11-28
+
+Updated `.github/workflows/ci.yml` (including bumping `timeout-minutes` from `10`
+to `25`), fixed `inside()` in `src/jeb/core.py` so unresolved/short absolute
+prefixes (such as Windows `RUNNER~1` temp paths in `WorkspaceTest.setUp()` ->
+`demo.create_workspace()`) align cleanly to `root.resolve()` without looping
+to the drive root while preserving symlink/escape checks, and added
+`test_inside_handles_unresolved_root_prefix_and_rejects_symlinks` in
+`tests/test_build_archive.py`. Also updated `docs/REVIEW_ASSISTANCE.md`,
+`docs/NARRATIVE_REVIEW.md` and the four committed synthetic response fixtures
+(`reports/review-assistance-synthetic-response.json`,
+`reports/passage-research-synthetic-response.json`,
+`reports/annotation-synthetic-response.json`,
+`reports/narrative-synthetic-response.json`) after the `docs/EDITORIAL_POLICY.md`
+update in commit `c0fd37e` shifted the computed `policy_hash()`. Only the packet
+and proposal SHA-256 bindings (`packet_sha256`, `proposal_id`, `proposal_sha256`),
+CI workflow parameters, and the `inside()` prefix alignment + test were updated;
+synthetic segment texts, flags, rationales, limitations and unreviewed state
+(`approval_authority: none`) remain unchanged. Offline checks after latest edit:
+`.venv/bin/python -m ruff check src tests` (passed), `.venv/bin/python -m ruff
+format --check src tests` (`75` files), `.venv/bin/python -m jeb validate --stage
+schemas` (`62` valid), `.venv/bin/python -m unittest tests.test_build_archive
+tests.test_core_and_sources -v` (`39` ran in `13.802s`, `OK (skipped=2)`), and
+`git diff --check` (passed). (`pip install`/`pip wheel` steps are tested in CI on
+Python 3.13; earlier full suite run on this branch ran `439` tests in `144.196s`
+before the targeted `inside()` fix.)
 
 ## Project icon — 2026-11-24
 
