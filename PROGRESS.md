@@ -7,7 +7,7 @@ Checks on `fix/issue-21-case-variant-id-guards`:
 - `.venv/bin/python -m ruff check src tests` -> `All checks passed!`
 - `.venv/bin/python -m ruff format --check src tests` -> `75 files already formatted`
 - `.venv/bin/python -m jeb validate --stage schemas` -> `{"valid_schemas": 62}`
-- `.venv/bin/python -m unittest discover -s tests -v` -> `Ran 445 tests in 143.872s`, `OK (skipped=7)` (Windows-specific tests skipped on Linux)
+- `.venv/bin/python -m unittest tests.test_editorial tests.test_knowledge_review -v` -> verified after guarding dual case-variant fixture creation on case-insensitive filesystems (earlier full suite on this branch ran `445` tests in `143.872s`)
 - `git diff --check` -> exit `0`
 
 ## Project icon — 2026-11-24

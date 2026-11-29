@@ -568,11 +568,12 @@ class KnowledgeReviewTests(WorkspaceTest):
             validate_decisions(self.project, self.decisions(response, review_id="review-two"))
         self.project.path("data/knowledge-reviews/Review-Two").rmdir()
 
-        receipt = copy.deepcopy(read_receipts(self.project)["review-one"])
-        receipt["decisions"]["review_id"] = "Review-One"
-        write_json(
-            self.project.path(f"data/knowledge-reviews/Review-One/{digest(receipt)}.json"),
-            receipt,
-        )
-        with self.assertRaisesRegex(JebError, "case variant"):
-            read_receipts(self.project)
+        if not self.project.path("data/knowledge-reviews/Review-One").exists():
+            receipt = copy.deepcopy(read_receipts(self.project)["review-one"])
+            receipt["decisions"]["review_id"] = "Review-One"
+            write_json(
+                self.project.path(f"data/knowledge-reviews/Review-One/{digest(receipt)}.json"),
+                receipt,
+            )
+            with self.assertRaisesRegex(JebError, "case variant"):
+                read_receipts(self.project)

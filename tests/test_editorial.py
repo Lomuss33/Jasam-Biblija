@@ -279,11 +279,12 @@ class ReviewAndExportTests(WorkspaceTest):
         with self.assertRaisesRegex(JebError, "already used"):
             self.apply_test_decisions([batch_a, batch_b])
 
-        duplicate = copy.deepcopy(first)
-        duplicate["decision_id"] = "Dec-One"
-        write_json(self.project.path("data/approved/Dec-One.json"), duplicate)
-        with self.assertRaisesRegex(JebError, "case variant"):
-            all_decisions(self.project)
+        if not self.project.path("data/approved/Dec-One.json").exists():
+            duplicate = copy.deepcopy(first)
+            duplicate["decision_id"] = "Dec-One"
+            write_json(self.project.path("data/approved/Dec-One.json"), duplicate)
+            with self.assertRaisesRegex(JebError, "case variant"):
+                all_decisions(self.project)
 
 
 class KnowledgeTests(WorkspaceTest):
