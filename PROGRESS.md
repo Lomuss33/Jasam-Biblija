@@ -1,3 +1,40 @@
+## Ephemeral fsync, YAML single-pass, and validation speedups (Issue #15) — 2026-11-28
+
+Eliminated redundant disk/path/lexing overhead identified in Windows CI timeouts
+and Linux `cProfile` traces without relaxing any durability or security check:
+
+- `src/jeb/core.py`: `UniqueLoader.fetch_alias()` now rejects YAML aliases
+  directly during `yaml.load()`, removing the duplicate full-file `yaml.scan()`
+  pass in `read_yaml()`. Added `*, sync: bool = True` to `atomic_write()` and
+  `write_json()` so persistent writes keep `os.fsync()` by default while
+  ephemeral verification scratch can opt out.
+- `src/jeb/bank/validation.py`: `children()` validates `safe_path(path)` once for
+  the parent directory and checks `is_symlink()` / `is_junction()` per direct
+  child instead of re-walking every ancestor component to the filesystem root.
+- `src/jeb/bank/backup.py`: `_write_tree()` writes directly inside
+  `checked_backup`'s throwaway `TemporaryDirectory` without `os.fsync()`, while
+  preserving full `storage.write_new()` + `os.fsync()` durability on `restore()`
+  destinations and keeping `storage.write_new` failure-injection semantics intact.
+  Added optional `check_state` hook to `backup.restore()`.
+- `src/jeb/build_archive.py`: `_materialize()` and `_validate_contents()` skip
+  `os.fsync()` only for throwaway `TemporaryDirectory` verification in `create()`
+  and `validate()`, keeping `sync=True` on `restore()` and archive outputs.
+- `src/jeb/reading.py`: `loaded()` caches validated `reading_view` documents per
+  `(record_id, revision_id)` across saved items, and `restore_backup()` validates
+  `loaded` inside `backup.restore(..., check_state=loaded)` in a single pass.
+- `src/jeb/export.py`: Hoisted `digest(books)` out of the knowledge loop in
+  `reader()`.
+- Added regression tests in `tests/test_core_and_sources.py` and
+  `tests/test_reading.py`.
+
+Actual verification (`perf/issue-15-io-yaml-ephemeral-sync`, merged with `main` `4235c8a` / PR `#12`):
+- `python -m ruff check src tests`: passed.
+- `python -m ruff format --check src tests`: passed (`75` files).
+- `python -m jeb validate --stage schemas`: passed (`62` valid schemas).
+- `python -m unittest discover -s tests -v`: `Ran 444 tests in 104.145s`,
+  `OK (skipped=7)` (down from `144.196s` for `439` tests on `main` and `121.113s` after PR `#12`).
+- `git diff --check`: passed.
+
 ## Cache schema validators and fast-path printable ASCII in `jeb.core.latin` — 2026-11-28
 
 Merged `main` (`6247c54`, PR `#10`) and guarded
