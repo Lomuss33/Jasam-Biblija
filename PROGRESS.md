@@ -1,3 +1,19 @@
+## Creative-adaptation boundary, blank historical filters, long paths, and web bridges (#27) — 2026-11-28
+
+Merged `main` (`6247c54`, PR `#10`) and placed `test_visible_escapes_non_bmp_and_saved_work_ignores_research_for_limit` at the bottom of `WorkbenchTests` in `tests/test_workbench.py` to avoid hunk overlap with PR `#12`.
+Enforced symmetric `personal_reflection` / `creative_adaptation` layer and `evidence_category` isolation in `knowledge.validate_records()` and loaded `names(project)` once when needed; normalized blank `q`/`work` filters, integer/bool pagination bounds, and shared `edition_map` reuse in `historical_query`; wrapped filesystem checks with `native_path(...)` across `historical` and `demo`, rejected `.` in `artifact_path()`, and switched `entity_groups()` candidate deduplication to sets; ignored skipped `research` entries toward `workbench.saved_work()`'s 100-item bound and formatted non-BMP unprintable characters with `\U{:08x}`; validated historical operations and rejected NUL bytes before `execFile` in `web/historical.mjs`; and updated `web/reading-api.mjs` to fail closed (`reading_unavailable`) on `save` without `bankRoot` and destroy oversized chunked streams early in `boundedBody`. Added Python and Node regression tests (`test_knowledge_curation.py`, `test_historical.py`, `test_workbench.py`, `web/bridge.test.mjs`).
+
+Checks on `fix/issue-27-knowledge-historical-web-guards`:
+
+- `.venv/bin/python -m ruff check src tests` -> `All checks passed!`
+- `.venv/bin/python -m ruff format --check src tests` -> `75 files already formatted`
+- `node --check web/historical.mjs web/reading-api.mjs web/bridge.test.mjs` -> exit `0`
+- `node --test web/bridge.test.mjs` -> `2/2` passed (`98.846031ms`)
+- `npm run test:web` -> `17/17` passed (`5246.906001ms`)
+- `.venv/bin/python -m jeb validate --stage schemas` -> `{"valid_schemas": 62}`
+- `.venv/bin/python -m unittest tests.test_workbench tests.test_knowledge_curation tests.test_historical -v` -> verified after moving `test_visible_escapes...` (earlier full suite before `main` merge ran `442` tests in `146.393s`)
+- `git diff --check` -> exit `0`
+
 ## Bounded John 9 exact-edition and source-readiness plan — 2026-11-28
 
 Authored `docs/sources/JOHN_9_SOURCE_READINESS_PLAN.md` from existing

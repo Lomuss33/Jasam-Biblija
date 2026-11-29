@@ -10,13 +10,14 @@ export function createHistoricalBridge(root, options = {}) {
   const enabled = Boolean(workspace || Object.values(paths).some(Boolean));
   const python = options.python || path.join(root, '.venv', process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python');
   const running = new Map();
+  const operations = new Set(['status', 'lookup', 'relations', 'dossiers', 'dossier', 'detail']);
   const allowed = new Set(['q', 'work', 'status', 'availability', 'relation', 'id', 'limit', 'offset', 'locator_limit', 'locator_offset']);
   return async (operation, params = {}) => {
+    if (!operations.has(operation) || operation.includes('\0') || Object.entries(params).some(([key, value]) => !allowed.has(key) || typeof value !== 'string' || value.length > 500 || value.includes('\0'))) return { enabled: false, error: 'invalid_query' };
     if (!enabled) {
       if (operation === 'status') return { enabled: false, read_only: true, configured: Object.fromEntries(names.map(name => [name, false])), counts: {}, blockers: names.map(layer => ({ layer, reason: 'path_not_configured' })), status: 'blocked' };
       return { enabled: false, proposal_only: true, authoritative: false, releasable: false, results: [], total: 0, entities: [], relations: [], unavailable_layers: names };
     }
-    if (Object.entries(params).some(([key, value]) => !allowed.has(key) || typeof value !== 'string' || value.length > 500)) return { enabled: false, error: 'invalid_query' };
     const args = ['-B', '-m', 'jeb', '--root', root];
     if (options.synthetic) args.push('--synthetic');
     args.push('historical', operation);

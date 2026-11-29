@@ -22,7 +22,7 @@ from jeb.core import (
     write_json,
 )
 from jeb.export import export, reader
-from jeb.knowledge import stored_records, target_identity, validate_knowledge
+from jeb.knowledge import stored_records, target_identity, validate_knowledge, validate_records
 from jeb.knowledge_curation import (
     CHECKS,
     MAX_DECISIONS,
@@ -596,3 +596,40 @@ class KnowledgeCurationTests(WorkspaceTest):
             self.assertEqual(reader(project, self.source_id, "preview")["knowledge"], [])
             with self.assertRaisesRegex(JebError, "already used"):
                 apply(project, path)
+
+    def test_creative_adaptation_and_explanatory_evidence_category_isolation(self):
+        evidence = self.knowledge_record("src-evidence")
+        evidence.update(
+            record_type="evidence",
+            layer="source_witness",
+            evidence_category="primary_witness",
+            source_id=self.source_id,
+            bibliographic_details="Original synthetic fixture",
+            url="urn:jeb:synthetic:fixture-v1",
+            locator="Synthetic sentence",
+            access_date="2026-10-30",
+        )
+        mislabeled_creative = self.knowledge_record("bad-creative")
+        mislabeled_creative.update(
+            layer="creative_adaptation",
+            evidence_category="primary_witness",
+            evidence_ids=["src-evidence"],
+        )
+        with self.assertRaisesRegex(JebError, "mislabelled"):
+            validate_records(self.project, self.books(), [evidence, mislabeled_creative])
+
+        for layer, bad_category in (
+            ("literary", "creative_adaptation"),
+            ("historical", "personal_reflection"),
+        ):
+            bad_explanatory = self.knowledge_record(f"bad-{layer}")
+            bad_explanatory.update(
+                layer=layer,
+                evidence_category=bad_category,
+                evidence_ids=["src-evidence"],
+            )
+            with (
+                self.subTest(layer=layer, bad_category=bad_category),
+                self.assertRaisesRegex(JebError, "Explanatory layer cannot use"),
+            ):
+                validate_records(self.project, self.books(), [evidence, bad_explanatory])
