@@ -325,6 +325,11 @@ def parser() -> argparse.ArgumentParser:
     command = historical_commands.add_parser("projection-verify")
     command.add_argument("--workspace", required=True, type=Path)
     command.add_argument("--cache-sha256", required=True)
+    command = historical_commands.add_parser("candidate-context")
+    command.add_argument("--workspace", required=True, type=Path)
+    command.add_argument("--cache-sha256", required=True)
+    command.add_argument("--candidate-id", required=True)
+    command.add_argument("--context-chars", default=40, type=int)
     sub = (
         commands.add_parser("release")
         .add_subparsers(dest="operation", required=True)
@@ -382,6 +387,16 @@ def run(args: argparse.Namespace):
             from jeb.historical_pipeline import verify_projection
 
             return verify_projection(args.workspace, args.cache_sha256, synthetic=args.synthetic)
+        if args.historical_operation == "candidate-context":
+            from jeb.historical_pipeline import candidate_context
+
+            return candidate_context(
+                args.workspace,
+                args.cache_sha256,
+                args.candidate_id,
+                context_chars=args.context_chars,
+                synthetic=args.synthetic,
+            )
         if args.historical_operation == "pipeline":
             from jeb.historical_pipeline import initialize, pipeline_status, step
 

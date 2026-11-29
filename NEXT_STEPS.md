@@ -233,7 +233,12 @@ and remain explicitly not-retained. An original PDF fixture exercises the real
 local adapter when available; failures, changed tools/inputs and old cache
 preservation have offline coverage. No real source was acquired or admitted.
 
-**Deferred supporting task:** add bounded read-only CLI inspection of one candidate from
+**Completed supporting task (2026-11-28):** `jeb --synthetic historical candidate-context`
+now provides bounded read-only CLI inspection of one candidate from a retained
+synthetic v2 projection without adding a raw-text HTTP route or automatic
+classification.
+
+**Earlier deferred supporting task:** add bounded read-only CLI inspection of one candidate from
 a retained synthetic projection, selected by exact cache hash and candidate ID.
 Show a small literal context with the existing Unicode offsets and explicit
 synthetic/proposal labels. Do not add a raw-text HTTP route, auto-classification,

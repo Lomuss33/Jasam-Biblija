@@ -10,7 +10,16 @@ from uuid import uuid4
 
 from jeb.bank import storage
 from jeb.bank.validation import MAX_FILE_BYTES, safe_path
-from jeb.core import canonical, digest, latin, latin_tree, require, sha256, validate_schema
+from jeb.core import (
+    canonical,
+    digest,
+    latin,
+    latin_tree,
+    native_path,
+    require,
+    sha256,
+    validate_schema,
+)
 
 SCHEMAS = ("bank-evidence-draft", "bank-evidence-packet")
 
@@ -127,8 +136,8 @@ def _publish(root: Path, output: Path, value: dict) -> None:
     with tempfile.TemporaryDirectory(prefix=".jeb-evidence-", dir=output.parent) as temporary:
         path = Path(temporary) / "artifact.json"
         storage.write_new(path, payload)
-        path.chmod(0o600)
-        os.link(path, safe_path(output))
+        native_path(path).chmod(0o600)
+        os.link(native_path(path), native_path(safe_path(output)))
         storage.sync_directory(output.parent)
 
 
