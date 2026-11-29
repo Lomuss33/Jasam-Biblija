@@ -1,3 +1,15 @@
+## Fold đ/Đ in library search and extract `web/library-state.mjs` — 2026-11-28
+
+Extracted `normalizeLibraryText`, `filterLibraryBooks` and `batchQueryForBook`
+into `web/library-state.mjs` and wired `web/library.js` and
+`web/server.mjs` (`/library-state.mjs`) to use them, folding `[đĐ]` to `d`
+consistently with `web/reading-state.mjs` so plain-`d` queries match the 96
+catalog entries containing `đ`/`Đ` (e.g. `Evanđelje`, `priređivači`). Added unit
+tests against `library/catalog.json` in `web/library.test.mjs` and asset route
+coverage in `web/server.test.mjs`. Verified with `node --check`, `npm run
+test:web` (`18/18` passed in `5257.92ms`), and `git diff --check`. No Python,
+schema, source admission or editorial decisions changed.
+
 ## Knowledge-bank viewer incoming backlinks and error feedback — 2026-11-28
 
 Extended the opt-in read-only Knowledge Bank viewer (`web/server.mjs` and
