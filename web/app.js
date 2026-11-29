@@ -1,3 +1,4 @@
+import { filterDocuments, normalizeFoldedText } from '/app-state.mjs';
 import { renderCollection } from '/library.js';
 import { renderReadingDesk } from '/reading.js';
 const main = document.querySelector('main');
@@ -276,14 +277,17 @@ function setupSearch() {
   let sequence = 0;
   search.addEventListener('input', async () => {
     const current = ++sequence;
-    const query = search.value.trim().toLocaleLowerCase('hr');
+    const query = normalizeFoldedText(search.value).trim();
     if (!query) return renderList(workspace.documents);
+    if (workspace.documents.some(doc => !cache.has(doc.id))) {
+      document.querySelector('#search-state').textContent = 'Pretražujem…';
+    }
     const values = await Promise.all(workspace.documents.map(async doc => {
       try { return { doc, text: await getDocument(doc.id) }; }
       catch { return { doc, text: '', unavailable: true }; }
     }));
     if (current !== sequence || !search.isConnected) return;
-    renderList(values.filter(({ doc, text }) => `${doc.title} ${doc.category} ${text}`.toLocaleLowerCase('hr').includes(query)).map(v => v.doc));
+    renderList(filterDocuments(values, query));
     if (values.some(v => v.unavailable)) document.querySelector('#search-state').textContent += ' · Dio sadržaja nije dostupan za pretragu.';
   });
 }
