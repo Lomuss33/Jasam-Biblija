@@ -17,7 +17,8 @@
           "target_id": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 200
+            "maxLength": 200,
+            "pattern": "\\S"
           },
           "target_sha256": {
             "type": "string",
@@ -37,6 +38,8 @@
           },
           "checks": {
             "type": "array",
+            "minItems": 5,
+            "maxItems": 5,
             "uniqueItems": true,
             "items": {
               "enum": [
@@ -77,6 +80,7 @@
     "reviewer_id": {
       "maxLength": 4096,
       "minLength": 1,
+      "pattern": "\\S",
       "type": "string"
     },
     "reviewer_role": {

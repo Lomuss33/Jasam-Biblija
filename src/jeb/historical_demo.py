@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from jeb.core import atomic_write, canonical, require
+from jeb.core import atomic_write, canonical, native_path, require
 from jeb.historical import build_registry
 from jeb.historical_pipeline import initialize, pipeline_status, step, workspace_path
 from jeb.historical_query import query
@@ -13,9 +13,9 @@ from jeb.historical_query import query
 def create_demo(destination: Path, *, synthetic: bool) -> dict:
     require(synthetic, "Historical demo requires --synthetic")
     destination = workspace_path(destination)
-    destination.mkdir()  # Never reuse or overwrite an existing directory.
+    native_path(destination).mkdir()  # Never reuse or overwrite an existing directory.
     inputs = workspace_path(destination, "inputs")
-    inputs.mkdir()
+    native_path(inputs).mkdir()
     atomic_write(
         workspace_path(destination, "DEMO.json"),
         canonical(
@@ -64,10 +64,12 @@ def create_demo(destination: Path, *, synthetic: bool) -> dict:
     build_registry(catalog, registry)
     workspace = workspace_path(destination, "pipeline")
     initialize(registry, inputs, workspace, synthetic=True)
+    status = pipeline_status(workspace, synthetic=True)
     batches = []
-    while pipeline_status(workspace, synthetic=True)["queue"]["queued"]:
+    while status["queue"]["queued"]:
         result = step(workspace, synthetic=True, max_artifacts=1, max_seconds=5)
         batches.append({"processed": result["processed"], "queue": result["queue"]})
+        status = result
     dossier = query("dossier", {}, {"q": "Luma"}, workspace=workspace, synthetic=True)
     require(
         not dossier.get("error") and dossier["entities_total"] == 1,
@@ -78,6 +80,6 @@ def create_demo(destination: Path, *, synthetic: bool) -> dict:
         "synthetic": True,
         "releasable": False,
         "batches": batches,
-        "pipeline": pipeline_status(workspace, synthetic=True),
+        "pipeline": {k: v for k, v in status.items() if k not in ("processed", "reused")},
         "dossier": dossier,
     }

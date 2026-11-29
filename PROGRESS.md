@@ -1,3 +1,15 @@
+## Source candidates, historical demo, knowledge curation, and schema hardening (#32) — 2026-11-28
+
+Guarded `source_candidates.import_batch()` against differently-cased sibling `batch_id` directories, rejected whitespace/control chars in candidate URLs, and returned `.as_posix()` output paths; wrapped `destination.mkdir()` and `inputs.mkdir()` in `historical_demo.create_demo()` with `native_path(...)` and reused `step()["queue"]` instead of re-polling `pipeline_status(...)` on every loop iteration; accumulated folded action IDs in a set, enforced cross-platform sibling directory casing in `knowledge_curation.validate_decisions()`, and avoided duplicate `heads(existing)` computation via `_read_receipts_with_heads()`; tightened `source-candidate-batch.json` URL regex and `narrative-review-decisions.json` non-whitespace IDs and exact 5-check array bounds. Added tests in `tests/test_source_candidates.py` and `tests/test_curation_demo_candidates.py`.
+
+Checks on `fix/issue-32-candidates-curation-demo-schemas` (merged with `main` `eb30588` / PR `#29`):
+
+- `.venv/bin/python -m ruff check src tests` -> `All checks passed!`
+- `.venv/bin/python -m ruff format --check src tests` -> `76 files already formatted`
+- `.venv/bin/python -m jeb validate --stage schemas` -> `{"valid_schemas": 62}`
+- `.venv/bin/python -m unittest discover -s tests -v` -> `Ran 466 tests in 101.303s`, `OK (skipped=7)` (Windows-specific tests skipped on Linux)
+- `git diff --check` -> exit `0`
+
 ## Ingestion, archive safety, parser lookup, and SWORD native_path hardening (#26) — 2026-11-28
 
 Validated `source_id` via `file_id(source_id)` before `try:` in `corpus.ingest()` so malformed IDs cannot write quarantine files outside `data/quarantine/`; wrapped `directory` with `native_path` in `corpus.load_corpus()` and `source_assessment.load_assessment()`; updated `fetch.archive_members()` to reject empty/`.` filenames, catch `zlib.error` / `EOFError` as `JebError`, and track folded member names in a set; wrapped `fetch()` cache lookup in `native_path`; replaced `O(blocks * segments)` linear scanning in `jeb.parse.transcript.parse_bytes()` with `blocks_by_id` + `block_seen`; and updated `sword_build` / `sword_diagnostic` to extract from verified `BytesIO(archive_bytes)`, wrap paths with `native_path(...)`, guard empty `--version` stdout, and cache `mod2osis`/`mod2imp` stdout reads. Added regression tests across `test_fetch.py`, `test_pipeline.py`, and `test_sword_diagnostic.py`.
