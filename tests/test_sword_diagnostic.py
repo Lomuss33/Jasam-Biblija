@@ -188,3 +188,18 @@ class ToolExecutionGateTests(WorkspaceTest):
             with self.assertRaisesRegex(JebError, "reviewed SWORD"):
                 build(self.project, path, "dist/no-build", "g++", "gcc", "cmake")
         self.assertFalse(self.project.path("dist/no-build").exists())
+
+    def test_check_tool_lock_and_evaluate_use_native_path(self):
+        from jeb.core import native_path
+
+        lock = read_json(REPO / "toolchains/sword-1.9.0/windows-local.lock.json")
+        tools = self.project.path("tools-native")
+        tools.mkdir()
+        for record in lock["executables"].values():
+            (tools / record["filename"]).write_bytes(b"changed")
+        with (
+            patch("jeb.sword_diagnostic.native_path", wraps=native_path) as wrapped,
+            self.assertRaisesRegex(JebError, "Changed executable"),
+        ):
+            check_tool_lock(lock, tools)
+        self.assertTrue(wrapped.called)

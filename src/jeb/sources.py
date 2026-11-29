@@ -7,6 +7,7 @@ from jeb.core import (
     digest,
     file_id,
     latin_tree,
+    native_path,
     read_json,
     read_yaml,
     require,
@@ -119,7 +120,7 @@ def audit(project: Project) -> dict:
     require(all(s["source_id"] in known for s in locks["sources"]), "Orphan source lock")
     from jeb.source_assessment import load_assessment
 
-    directory = project.path("sources/assessments")
+    directory = native_path(project.path("sources/assessments"))
     require(
         not directory.exists() or all(p.stem in known for p in directory.glob("*.json")),
         "Orphan source assessment",

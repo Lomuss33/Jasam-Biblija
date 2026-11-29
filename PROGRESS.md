@@ -2,13 +2,168 @@
 
 Guarded `source_candidates.import_batch()` against differently-cased sibling `batch_id` directories, rejected whitespace/control chars in candidate URLs, and returned `.as_posix()` output paths; wrapped `destination.mkdir()` and `inputs.mkdir()` in `historical_demo.create_demo()` with `native_path(...)` and reused `step()["queue"]` instead of re-polling `pipeline_status(...)` on every loop iteration; accumulated folded action IDs in a set, enforced cross-platform sibling directory casing in `knowledge_curation.validate_decisions()`, and avoided duplicate `heads(existing)` computation via `_read_receipts_with_heads()`; tightened `source-candidate-batch.json` URL regex and `narrative-review-decisions.json` non-whitespace IDs and exact 5-check array bounds. Added tests in `tests/test_source_candidates.py` and `tests/test_curation_demo_candidates.py`.
 
-Checks on `fix/issue-32-candidates-curation-demo-schemas`:
+Checks on `fix/issue-32-candidates-curation-demo-schemas` (merged with `main` `eb30588` / PR `#29`):
 
 - `.venv/bin/python -m ruff check src tests` -> `All checks passed!`
 - `.venv/bin/python -m ruff format --check src tests` -> `76 files already formatted`
 - `.venv/bin/python -m jeb validate --stage schemas` -> `{"valid_schemas": 62}`
-- `.venv/bin/python -m unittest discover -s tests -v` -> `Ran 443 tests in 146.269s`, `OK (skipped=7)` (Windows-specific tests skipped on Linux)
+- `.venv/bin/python -m unittest discover -s tests -v` -> `Ran 466 tests in 101.303s`, `OK (skipped=7)` (Windows-specific tests skipped on Linux)
 - `git diff --check` -> exit `0`
+
+## Ingestion, archive safety, parser lookup, and SWORD native_path hardening (#26) — 2026-11-28
+
+Validated `source_id` via `file_id(source_id)` before `try:` in `corpus.ingest()` so malformed IDs cannot write quarantine files outside `data/quarantine/`; wrapped `directory` with `native_path` in `corpus.load_corpus()` and `source_assessment.load_assessment()`; updated `fetch.archive_members()` to reject empty/`.` filenames, catch `zlib.error` / `EOFError` as `JebError`, and track folded member names in a set; wrapped `fetch()` cache lookup in `native_path`; replaced `O(blocks * segments)` linear scanning in `jeb.parse.transcript.parse_bytes()` with `blocks_by_id` + `block_seen`; and updated `sword_build` / `sword_diagnostic` to extract from verified `BytesIO(archive_bytes)`, wrap paths with `native_path(...)`, guard empty `--version` stdout, and cache `mod2osis`/`mod2imp` stdout reads. Added regression tests across `test_fetch.py`, `test_pipeline.py`, and `test_sword_diagnostic.py`.
+
+Checks on `fix/issue-26-ingestion-sword-safety` (merged with `main` `75b97d4` / PR `#28`):
+
+- `.venv/bin/python -m ruff check src tests` -> `All checks passed!`
+- `.venv/bin/python -m ruff format --check src tests` -> `75 files already formatted`
+- `.venv/bin/python -m jeb validate --stage schemas` -> `{"valid_schemas": 62}`
+- `.venv/bin/python -m unittest discover -s tests -v` -> `Ran 462 tests in 100.533s`, `OK (skipped=7)` (plus `.venv/bin/python -m unittest tests.test_fetch -v` `17` passed in `0.003s` after switching mocked `project.path` values in `tests/test_fetch.py` to real temporary `Path` objects for Windows `native_path`)
+- `git diff --check` -> exit `0`
+
+## Bank search, migration plan, simulation, storage, and evidence hardening (#25) — 2026-11-28
+
+Fixed authored-text extraction (`_data_strings`), NFD/NFC + Croatian/Bosnian diacritic folding (`_fold_text`), and query/limit validation in `jeb.bank.search`; enforced `safe_path`/`native_path` and non-blank path checks across `decision.validate`, `migration.write_plan`, `simulation.simulate`, and `evidence._publish`; raised `JebError` on invalid migration plans and verified full plan fields in `migration.verify_plan`; avoided `plan_path` and `snapshot_at` duplicate file reads; capped synthetic migration workspace titles to 500 chars and checked `storage.layout` before `writer_lock` in `simulation.simulate`; and rejected whitespace-only actors in `storage.save_record`. Added regression tests across `test_bank_search.py`, `test_bank_decision.py`, `test_bank_migration.py`, `test_bank_simulation.py`, `test_bank_storage.py`, and `test_bank_evidence.py`.
+
+Checks on `fix/issue-25-bank-search-plan-simulation` (merged with `main` `70748c4` / PR `#24`):
+
+- `.venv/bin/python -m ruff check src tests` -> `All checks passed!`
+- `.venv/bin/python -m ruff format --check src tests` -> `75 files already formatted`
+- `.venv/bin/python -m jeb validate --stage schemas` -> `{"valid_schemas": 62}`
+- `.venv/bin/python -m unittest discover -s tests -v` -> `Ran 457 tests in 104.050s`, `OK (skipped=7)` (Windows-specific tests skipped on Linux)
+- `git diff --check` -> exit `0`
+
+## Case-insensitive protected-form detection, batch ID guard, and source assessment native_path (#22) — 2026-11-28
+
+Updated `batch.automatic_flags()` to match the protected literal forms (`svjet`, `vrjeme`, `covik`, `razumit`) with `re.IGNORECASE` so capitalized and case-altered occurrences trigger `"protected_form_changed"`, guarded `batch.prepare()` against differently-cased existing directories under `data/batches` while keeping exact-case calls idempotent, and wrapped `sources/assessments` with `native_path(...)` in `sources.audit()`. Added regression tests in `tests/test_editorial.py` and `tests/test_source_assessment.py`.
+
+Checks on `fix/issue-22-protected-forms-and-paths` (merged with `main` `b5b51a5` / PR `#23`):
+
+- `.venv/bin/python -m ruff check src tests` -> `All checks passed!`
+- `.venv/bin/python -m ruff format --check src tests` -> `75 files already formatted`
+- `.venv/bin/python -m jeb validate --stage schemas` -> `{"valid_schemas": 62}`
+- `.venv/bin/python -m unittest discover -s tests -v` -> `Ran 452 tests in 100.625s`, `OK (skipped=7)` (Windows-specific tests skipped on Linux)
+- `git diff --check` -> exit `0`
+
+## Case-variant ID and directory collision guards (#21) — 2026-11-28
+
+Enforced cross-platform `.casefold()` ID uniqueness and sibling filename-casing checks across `knowledge_review` (`read_receipts`, `validate_decisions`), `review` (`all_decisions`, `apply`, with `native_path` handling), and packet preparation (`knowledge_packets.prepare`, `narrative_packets.prepare`, `review_assistance.prepare`, `source_research.prepare`), while keeping exact-case `prepare()` calls idempotent via `write_json(..., replace=False)`. Added 6 regression tests across `tests/test_knowledge_review.py`, `tests/test_editorial.py`, `tests/test_knowledge_packets.py`, `tests/test_narrative_packets.py`, `tests/test_review_assistance.py`, and `tests/test_source_research.py`.
+
+Checks on `fix/issue-21-case-variant-id-guards`:
+
+- `.venv/bin/python -m ruff check src tests` -> `All checks passed!`
+- `.venv/bin/python -m ruff format --check src tests` -> `75 files already formatted`
+- `.venv/bin/python -m jeb validate --stage schemas` -> `{"valid_schemas": 62}`
+- `.venv/bin/python -m unittest discover -s tests -v` (merged with `main` `b3fff93` / PR `#19` and guarding dual case-variant fixture creation on case-insensitive filesystems) -> `Ran 450 tests in 100.228s`, `OK (skipped=7)` (Windows-specific tests skipped on Linux)
+- `git diff --check` -> exit `0`
+
+## Narrative decision validation parity and blank FTS search guard (Issue #16) — 2026-11-28
+
+Closed validation gaps in `src/jeb/narrative_review.py` and `src/jeb/search.py`:
+
+- `src/jeb/narrative_review.py`: `validate_decisions()` now bounds decision
+  file reads with `MAX_DECISIONS = 256 * 1024`, enforces Latin-authored text and
+  control-character rejection via `latin_tree()`, checks Windows reserved
+  device names via `file_id(decision["review_id"])`, and rejects backdated
+  reviews with `decision["reviewed_at"] < response["tool"]["reported_at"]`.
+- `src/jeb/search.py`: `search()` now strips and rejects blank/whitespace-only
+  queries with `JebError("Search query must not be blank")` instead of passing
+  empty literals into SQLite FTS5 `MATCH`.
+- Added unit tests in `tests/test_narrative_review.py` and
+  `tests/test_editorial.py`.
+
+Actual verification (`fix/issue-16-narrative-decision-and-search-validation`, merged with `main` `ed7ae71` / PR `#18`):
+- `python -m ruff check src tests`: passed.
+- `python -m ruff format --check src tests`: passed (`75` files).
+- `python -m jeb validate --stage schemas`: passed (`62` valid schemas).
+- `python -m unittest discover -s tests -v`: `Ran 444 tests in 99.293s`,
+  `OK (skipped=7)`.
+- `git diff --check`: passed.
+
+## Ephemeral fsync, YAML single-pass, and validation speedups (Issue #15) — 2026-11-28
+
+Eliminated redundant disk/path/lexing overhead identified in Windows CI timeouts
+and Linux `cProfile` traces without relaxing any durability or security check:
+
+- `src/jeb/core.py`: `UniqueLoader.fetch_alias()` now rejects YAML aliases
+  directly during `yaml.load()`, removing the duplicate full-file `yaml.scan()`
+  pass in `read_yaml()`. Added `*, sync: bool = True` to `atomic_write()` and
+  `write_json()` so persistent writes keep `os.fsync()` by default while
+  ephemeral verification scratch can opt out.
+- `src/jeb/bank/validation.py`: `children()` validates `safe_path(path)` once for
+  the parent directory and checks `is_symlink()` / `is_junction()` per direct
+  child instead of re-walking every ancestor component to the filesystem root.
+- `src/jeb/bank/backup.py`: `_write_tree()` writes directly inside
+  `checked_backup`'s throwaway `TemporaryDirectory` without `os.fsync()`, while
+  preserving full `storage.write_new()` + `os.fsync()` durability on `restore()`
+  destinations and keeping `storage.write_new` failure-injection semantics intact.
+  Added optional `check_state` hook to `backup.restore()`.
+- `src/jeb/build_archive.py`: `_materialize()` and `_validate_contents()` skip
+  `os.fsync()` only for throwaway `TemporaryDirectory` verification in `create()`
+  and `validate()`, keeping `sync=True` on `restore()` and archive outputs.
+- `src/jeb/reading.py`: `loaded()` caches validated `reading_view` documents per
+  `(record_id, revision_id)` across saved items, and `restore_backup()` validates
+  `loaded` inside `backup.restore(..., check_state=loaded)` in a single pass.
+- `src/jeb/export.py`: Hoisted `digest(books)` out of the knowledge loop in
+  `reader()`.
+- Added regression tests in `tests/test_core_and_sources.py` and
+  `tests/test_reading.py`.
+
+Actual verification (`perf/issue-15-io-yaml-ephemeral-sync`, merged with `main` `4235c8a` / PR `#12`):
+- `python -m ruff check src tests`: passed.
+- `python -m ruff format --check src tests`: passed (`75` files).
+- `python -m jeb validate --stage schemas`: passed (`62` valid schemas).
+- `python -m unittest discover -s tests -v`: `Ran 444 tests in 104.145s`,
+  `OK (skipped=7)` (down from `144.196s` for `439` tests on `main` and `121.113s` after PR `#12`).
+- `git diff --check`: passed.
+
+## Cache schema validators and fast-path printable ASCII in `jeb.core.latin` — 2026-11-28
+
+Merged `main` (`6247c54`, PR `#10`) and guarded
+`test_windows_launcher_uses_repo_venv_from_another_working_directory` in
+`tests/test_workbench.py` on `(REPO / ".venv/Scripts/python.exe").exists()` so
+Windows CI (`setup-python`, no `.venv`) skips the repo-`.venv` check cleanly
+instead of exiting 2 while preserving `test_windows_launcher_missing_environment_...`.
+Cached compiled `Draft202012Validator` instances per packaged schema name in
+`src/jeb/core.py` (`_schema_validator`) and added a printable-ASCII regex fast
+path plus per-character `_non_ascii_status` caching in `latin()`. Equivalence
+of the ASCII fast path was checked exhaustively across all `1,114,112` Unicode
+code points (`U+0000..U+10FFFF`). Added `test_latin_ascii_fast_path_and_control_edge_cases`
+and `test_cached_schema_validator_repeats_consistently` in
+`tests/test_core_and_sources.py`. Offline checks after final edits:
+`.venv/bin/python -m ruff check src tests` (passed), `.venv/bin/python -m ruff
+format --check src tests` (`75` files already formatted), `.venv/bin/python -m
+jeb validate --stage schemas` (`62` valid), `.venv/bin/python -m unittest
+discover -s tests -v` (`Ran 442 tests in 121.113s`, `OK (skipped=7)`), and
+`git diff --check` (passed). No schemas, policy, rights gates or text decisions changed.
+
+## Refresh stale synthetic fixture hashes and CI workflow — 2026-11-28
+
+Updated `.github/workflows/ci.yml` (including bumping `timeout-minutes` from `10`
+to `25`), fixed `inside()` in `src/jeb/core.py` so unresolved/short absolute
+prefixes (such as Windows `RUNNER~1` temp paths in `WorkspaceTest.setUp()` ->
+`demo.create_workspace()`) align cleanly to `root.resolve()` without looping
+to the drive root while preserving symlink/escape checks, and added
+`test_inside_handles_unresolved_root_prefix_and_rejects_symlinks` in
+`tests/test_build_archive.py`. Also updated `docs/REVIEW_ASSISTANCE.md`,
+`docs/NARRATIVE_REVIEW.md` and the four committed synthetic response fixtures
+(`reports/review-assistance-synthetic-response.json`,
+`reports/passage-research-synthetic-response.json`,
+`reports/annotation-synthetic-response.json`,
+`reports/narrative-synthetic-response.json`) after the `docs/EDITORIAL_POLICY.md`
+update in commit `c0fd37e` shifted the computed `policy_hash()`. Only the packet
+and proposal SHA-256 bindings (`packet_sha256`, `proposal_id`, `proposal_sha256`),
+CI workflow parameters, and the `inside()` prefix alignment + test were updated;
+synthetic segment texts, flags, rationales, limitations and unreviewed state
+(`approval_authority: none`) remain unchanged. Offline checks after latest edit:
+`.venv/bin/python -m ruff check src tests` (passed), `.venv/bin/python -m ruff
+format --check src tests` (`75` files), `.venv/bin/python -m jeb validate --stage
+schemas` (`62` valid), `.venv/bin/python -m unittest tests.test_build_archive
+tests.test_core_and_sources -v` (`39` ran in `13.802s`, `OK (skipped=2)`), and
+`git diff --check` (passed). (`pip install`/`pip wheel` steps are tested in CI on
+Python 3.13; earlier full suite run on this branch ran `439` tests in `144.196s`
+before the targeted `inside()` fix.)
 
 ## Project icon — 2026-11-24
 
