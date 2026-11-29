@@ -1,5 +1,5 @@
 import { copy } from '/reading-i18n.mjs';
-import { safeLink, canLocateItem, searchItems, sourceSegments, sameReadingView, draftNeedsRecovery, recoveryNote, browserDraftExport, saveUnconfirmed } from '/reading-state.mjs';
+import { safeLink, canLocateItem, searchItems, sourceSegments, sameReadingView, draftNeedsRecovery, recoveryNote, browserDraftExport, saveUnconfirmed, normalizeSearchText, filterPassages, canSaveDraft, canSaveSeparateDraft } from '/reading-state.mjs';
 
 function stored(area, key, fallback) {
   try { return JSON.parse(window[area].getItem(key)) ?? fallback; } catch { return fallback; }
@@ -77,11 +77,12 @@ function capture() {
   };
   remember('sessionStorage', 'jeb.reading.positions', state.positions);
 }
-function go(id, rememberTrail = true) {
+function go(id, rememberTrail = true, focus = null) {
   capture();
   if (id && !passage(id)) return;
-  if (rememberTrail && state.current && id !== state.current) state.trail.push(state.current);
-  state.current = id; state.message = ''; state.focus = null; state.inspected = [];
+  if (!id) state.trail = [];
+  else if (rememberTrail && state.current && id !== state.current) state.trail.push(state.current);
+  state.current = id; state.message = ''; state.focus = focus; state.inspected = [];
   if (id) { state.last = id; remember('localStorage', 'jeb.reading.last', id); }
   history.replaceState(null, '', id ? `#desk?passage=${encodeURIComponent(id)}` : '#desk');
   draw();
@@ -209,8 +210,8 @@ function drawHome() {
   const results = node('div'); results.id = 'desk-results'; root.append(results);
   function filter() {
     state.query = search.value;
-    const term = search.value.trim().toLocaleLowerCase(); results.replaceChildren();
-    const available = passages().filter(p => `${p.id} ${p.location} ${p.book} ${JSON.stringify(p.title)} ${JSON.stringify(p.explanation)} ${p.text || ''}`.toLocaleLowerCase().includes(term));
+    const term = normalizeSearchText(search.value).trim(); results.replaceChildren();
+    const available = filterPassages(passages(), state.query);
     results.append(node('h2', 'desk-section-title', words().library));
     const grid = node('div', 'desk-book-grid');
     for (const p of available) {
@@ -221,7 +222,7 @@ function drawHome() {
     results.append(grid);
     if (!available.length) results.append(para(words().noPassages));
     if (state.data?.enabled) drawSavedWork(results, term, filter);
-    const catalogue = state.catalog.filter(book => `${book.title} ${book.requested_attribution} ${JSON.stringify(book.findings || [])}`.toLocaleLowerCase().includes(term)).slice(0, term ? 12 : 6);
+    const catalogue = state.catalog.filter(book => normalizeSearchText(`${book.title} ${book.requested_attribution} ${(book.findings || []).map(f => `${f.edition_title || ''} ${f.translator || ''}`).join(' ')}`).includes(term)).slice(0, term ? 12 : 6);
     const row = node('div', 'desk-section-heading'); row.append(node('h2', '', words().catalogue));
     const all = node('a', 'desk-link', words().allBooks); all.href = '#collection'; row.append(all); results.append(row);
     const list = node('div', 'desk-catalogue');
@@ -293,9 +294,8 @@ function openItem(item) {
 
 function locateItem(item) {
   if (!canLocateItem(item, passage(item.passage_id))) return;
-  capture();
-  if (state.current !== item.passage_id) go(item.passage_id);
-  state.focus = item; draw();
+  if (state.current !== item.passage_id) go(item.passage_id, true, item);
+  else { capture(); state.focus = item; draw(); }
 }
 
 function selectedAnchor() {
@@ -554,7 +554,7 @@ function drawReading(p) {
   const contextPane = node('section', 'desk-pane'); contextPane.setAttribute('aria-label', words().understand);
   const contextToolbar = node('div', 'desk-pane-toolbar');
   const suggest = action(words().addConnection, () => begin('connection'), 'desk-pane-action');
-  suggest.dataset.readingAction = 'connection'; suggest.disabled = !writable() || state.saving;
+  suggest.dataset.readingAction = 'connection'; suggest.disabled = !writable() || state.saving || passages().length < 2;
   contextToolbar.append(node('h2', 'desk-pane-title', words().understand), suggest);
   contextPane.append(contextToolbar);
   const contextScroll = node('div', 'desk-context-scroll');
@@ -577,7 +577,10 @@ function drawReading(p) {
       const detail = node('details', 'desk-evidence-card'); detail.append(node('summary', '', local(item.title)), para(local(item.text)), node('blockquote', '', item.anchor.exact));
       const linked = passage(item.passage_id);
       detail.append(para(`${linked.source?.title || linked.location} · ${linked.source?.edition || ''}`, 'desk-muted'));
-      detail.append(action(words().locate, () => { capture(); if (p.id !== item.passage_id) go(item.passage_id); state.focus = item; draw(); }));
+      detail.append(action(words().locate, () => {
+        if (p.id !== item.passage_id) go(item.passage_id, true, item);
+        else { capture(); state.focus = item; draw(); }
+      }));
       const meta = node('details'); meta.append(node('summary', '', words().evidenceDetails), para(`[${item.anchor.start}, ${item.anchor.end}) · Unicode code points`)); detail.append(meta);
       section.append(detail);
     }
@@ -601,7 +604,7 @@ function drawPersonal(p) {
   const controls = node('div', 'desk-personal-actions');
   for (const [kind, label] of [['note', 'addNote'], ['highlight', 'addHighlight'], ['connection', 'addConnection']]) {
     const button = action(words()[label], () => begin(kind)); button.dataset.readingAction = kind;
-    button.disabled = !writable() || state.saving || (kind === 'highlight' && !p.text); controls.append(button);
+    button.disabled = !writable() || state.saving || (kind === 'highlight' && !p.text) || (kind === 'connection' && passages().length < 2); controls.append(button);
   }
   controls.append(action(words().refresh, async () => { capture(); await readData(); draw(); }, 'desk-link'));
   section.append(controls);
@@ -638,23 +641,30 @@ function drawForm(parent) {
   const text = node('textarea'); text.id = 'reading-note'; text.maxLength = 4000; text.rows = 4; text.value = draft.text;
   text.placeholder = draft.kind === 'highlight' ? words().commentPlaceholder : draft.kind === 'connection' ? words().connectionPlaceholder : words().notePlaceholder;
   text.disabled = state.saving || draft.uncertain;
+  const syncFormButtons = () => {
+    save.disabled = !canSaveDraft(draft, state.data, state.saving);
+    const separate = form.querySelector('#reading-save-separate');
+    if (separate) separate.disabled = !canSaveSeparateDraft(draft, state.data, state.saving);
+  };
   text.addEventListener('input', () => {
     draft.text = text.value; draft.request_id = crypto.randomUUID(); keepDraft();
-    const blank = draft.kind !== 'highlight' && !draft.text.trim();
-    save.disabled = state.saving || !writable() || draft.failure === 'revision_conflict' || blank;
-    const separate = form.querySelector('#reading-save-separate');
-    if (separate) separate.disabled = state.saving || draft.uncertain || !writable() || !sameDraftView() || blank;
+    syncFormButtons();
   });
   form.append(label, text);
   if (draft.kind === 'connection') {
     const label = node('label', '', words().target); label.htmlFor = 'reading-target';
     const select = node('select'); select.id = 'reading-target';
-    for (const p of passages().filter(p => p.id !== draft.passage_id)) { const option = node('option', '', local(p.title)); option.value = p.id; select.append(option); }
-    select.value = draft.target_id; select.disabled = state.saving || draft.uncertain;
-    select.addEventListener('change', () => { draft.target_id = select.value; draft.request_id = crypto.randomUUID(); keepDraft(); }); form.append(label, select);
+    const targets = passages().filter(p => p.id !== draft.passage_id);
+    if (!targets.length || !targets.some(p => p.id === draft.target_id)) {
+      const placeholder = node('option', '', words().choosePassage); placeholder.value = ''; select.append(placeholder);
+    }
+    for (const p of targets) { const option = node('option', '', local(p.title)); option.value = p.id; select.append(option); }
+    select.value = targets.some(p => p.id === draft.target_id) ? draft.target_id : '';
+    select.disabled = state.saving || draft.uncertain;
+    select.addEventListener('change', () => { draft.target_id = select.value || null; draft.request_id = crypto.randomUUID(); keepDraft(); syncFormButtons(); }); form.append(label, select);
   }
   const buttons = node('div', 'desk-personal-actions');
-  const save = node('button', 'desk-button desk-primary', state.saving ? words().saving : draft.uncertain ? words().retry : words().save); save.type = 'submit'; save.id = 'reading-save'; save.disabled = state.saving || !writable() || draft.failure === 'revision_conflict' || (draft.kind !== 'highlight' && !draft.text.trim());
+  const save = node('button', 'desk-button desk-primary', state.saving ? words().saving : draft.uncertain ? words().retry : words().save); save.type = 'submit'; save.id = 'reading-save'; save.disabled = !canSaveDraft(draft, state.data, state.saving);
   const cancel = action(words().cancel, () => { clearDraft(); capture(); draw(); }); cancel.id = 'reading-cancel'; cancel.disabled = state.saving || draft.uncertain;
   buttons.append(save, cancel); form.append(buttons);
   if (draft.uncertain) form.append(para(words().failed, 'desk-availability'));
@@ -669,25 +679,21 @@ function drawForm(parent) {
       if (latest.target_id) conflict.append(para(`${words().target}: ${local(passage(latest.target_id)?.title) || words().missingPassage}`, 'desk-muted'));
     }
     const separate = action(words().saveSeparate, saveSeparate, 'desk-button'); separate.id = 'reading-save-separate';
-    separate.disabled = state.saving || draft.uncertain || !writable() || !sameDraftView() || (draft.kind !== 'highlight' && !draft.text.trim());
+    separate.disabled = !canSaveSeparateDraft(draft, state.data, state.saving);
     conflict.append(separate); form.append(conflict);
   }
   parent.append(form);
 }
 
-function sameDraftView() {
-  return sameReadingView(state.draft?.view_ref, state.data?.view_ref);
-}
-
 async function saveSeparate() {
   const draft = state.draft;
-  if (!draft || state.saving || !writable() || draft.uncertain || draft.failure !== 'revision_conflict' || !draft.edit_record_id || !sameDraftView() || (draft.kind !== 'highlight' && !draft.text.trim())) return;
+  if (!canSaveSeparateDraft(draft, state.data, state.saving)) return;
   draft.edit_record_id = null; draft.expected_revision = null; draft.request_id = crypto.randomUUID(); draft.failure = null;
   keepDraft(); await submit();
 }
 
 async function submit() {
-  if (state.saving || !state.draft || state.draft.failure === 'revision_conflict' || (needsRecovery() && !state.draft.uncertain)) return;
+  if (!canSaveDraft(state.draft, state.data, state.saving)) return;
   capture();
   const draft = state.draft;
   const wasUnconfirmed = Boolean(draft.uncertain);

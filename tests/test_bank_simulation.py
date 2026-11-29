@@ -106,6 +106,46 @@ class BankSimulationTest(unittest.TestCase):
         self.assertFalse(self.target.exists())
         self.assertEqual(list(self.base.glob(".synthetic-v3-bank.staging-*")), [])
 
+    def test_long_workspace_title_caps_safely_and_invalid_root_leaves_no_lock(self):
+        long_root = self.base / "long-v2-bank"
+        long_plan = self.base / "long-plan.json"
+        storage.initialize(long_root, "A" * 500)
+        migration.write_plan(long_root, long_plan)
+        plan = migration.plan(long_root)
+        long_target = self.base / "synthetic-long-v3-bank"
+        dec_path = self.base / "long-decision.json"
+        atomic_write(
+            dec_path,
+            canonical(
+                {
+                    "schema_version": "1.0",
+                    "decision_id": str(uuid4()),
+                    "decision": "proceed",
+                    "actor": {"id": "synthetic-test-owner", "kind": "human", "role": "owner"},
+                    "decided_at": datetime.now(timezone.utc).isoformat(),
+                    "plan_sha256": sha256(long_plan.read_bytes()),
+                    "source_workspace_id": plan["source_workspace_id"],
+                    "source_head": plan["source_head"],
+                    "source_records_sha256": plan["source_records_sha256"],
+                    "target_path": str(long_target),
+                    "f3a_packets": "excluded",
+                    "approval_authority": "owner_decision",
+                    "notes": "Sintetička simulacija dugog naslova.",
+                }
+            ),
+            replace=False,
+        )
+        result = simulation.simulate(long_root, long_plan, dec_path, synthetic=True)
+        state = storage.read_managed(Path(result["target"]))
+        self.assertLessEqual(len(state["workspace"]["title"]), 500)
+        self.assertTrue(state["workspace"]["title"].endswith("[SYNTHETIC MIGRATION]"))
+
+        legacy = self.base / "legacy-root"
+        legacy.mkdir()
+        with self.assertRaises(JebError):
+            simulation.simulate(legacy, long_plan, dec_path, synthetic=True)
+        self.assertFalse((legacy / ".writer.lock").exists())
+
 
 if __name__ == "__main__":
     unittest.main()

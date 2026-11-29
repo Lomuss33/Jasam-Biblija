@@ -89,12 +89,13 @@ def reader(
     eligible_metadata = {}
     metadata_hash = digest(source_cards(project))
     policy_hash = project.policy_hash()
+    corpus_hash = digest(books)
     for record in knowledge.values():
         current = all(display_hashes.get(s) == h for s, h in record["depends_on"].items())
         if (
             record["review_state"] == "approved"
             and current
-            and provenance_current(record, knowledge, policy_hash, metadata_hash, digest(books))
+            and provenance_current(record, knowledge, policy_hash, metadata_hash, corpus_hash)
         ):
             eligible_metadata[record["record_id"]] = record
     # Never publish a current note whose supporting claim/evidence is stale.
@@ -133,8 +134,8 @@ def reader(
         "approved_books": project.collection["books"],
         "collection_complete": complete,
         "jurisdictions": project.edition["jurisdictions"],
-        "policy_sha256": project.policy_hash(),
-        "normalized_corpus_sha256": digest(books),
+        "policy_sha256": policy_hash,
+        "normalized_corpus_sha256": corpus_hash,
         "sources": [
             {
                 "source_id": source_id,

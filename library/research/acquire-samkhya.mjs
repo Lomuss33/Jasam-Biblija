@@ -1,5 +1,5 @@
 // One unchanged, private copy from the translator's own public download link.
-import { readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 if (!process.argv.includes('--private')) throw new Error('Explicit --private required');
 const source_url = 'https://www.ivantic.info/Moje_knjige/Sankhya_karika_i_Sutra.pdf';
@@ -18,7 +18,9 @@ for await (const chunk of response.body) {
 }
 const payload = Buffer.concat(chunks);
 if (payload.subarray(0, 5).toString() !== '%PDF-') throw new Error('Unexpected response; no access challenge bypass');
-await writeFile(new URL('../../' + file, import.meta.url), payload, { flag: 'wx' });
+const targetFile = new URL('../../' + file, import.meta.url);
+await mkdir(new URL('.', targetFile), { recursive: true });
+await writeFile(targetFile, payload, { flag: 'wx' });
 const receipt = {
   book_id: 'book-048', source_url, file, retrieved_on: '2026-11-14', bytes,
   sha256: createHash('sha256').update(payload).digest('hex'), media_type: 'application/pdf',

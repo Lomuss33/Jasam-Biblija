@@ -100,6 +100,29 @@ function bankLinks(records, record) {
       locator: record.data.locator,
     };
   }
+  if (record.kind === 'entity') {
+    return {
+      claims: records.filter(candidate => candidate.kind === 'claim' && candidate.data?.subject?.record_id === record.id).map(candidate => ({
+        id: candidate.id,
+        title: candidate.title,
+        category: candidate.data.category,
+        subject_revision_id: candidate.data.subject.revision_id,
+        applies_to_current_subject: candidate.data.subject.revision_id === record.revision_id,
+      })),
+    };
+  }
+  if (record.kind === 'source') {
+    return {
+      evidence: records.filter(candidate => candidate.kind === 'evidence' && candidate.data?.source?.record_id === record.id).map(candidate => ({
+        id: candidate.id,
+        title: candidate.title,
+        relation: candidate.data.relation,
+        source_revision_id: candidate.data.source.revision_id,
+        applies_to_current_source: candidate.data.source.revision_id === record.revision_id,
+        claim: referenceTarget(records, candidate.data.claim),
+      })),
+    };
+  }
   return null;
 }
 async function bankHistory(bankRoot, transactionId, recordId) {

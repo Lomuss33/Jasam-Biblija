@@ -23,7 +23,11 @@ npm run reading:demo -- --synthetic
 ```
 
 On Windows you can instead double-click [start-reading-demo.cmd](start-reading-demo.cmd)
-in the project folder. Follow the [first-session guide](docs/READING_DESK_FIRST_SESSION.md)
+in the project folder. On Linux (including Fedora KDE Plasma Wayland), run
+[start-reading-demo.sh](start-reading-demo.sh) (it starts the loopback desk and
+opens your browser with `xdg-open` when a graphical session is active), or
+install the desktop launcher with `./assets/linux/install-desktop-entry.sh`. Follow
+the [first-session guide](docs/READING_DESK_FIRST_SESSION.md)
 for a 10-minute walkthrough; the bilingual guide is also available at the top of
 the reading desk under **How to use this desk / Kako koristiti stol**.
 
@@ -182,15 +186,25 @@ or source eligibility; see the retention contract in the pipeline guide.
 
 ## Everyday use in the repository terminal
 
-Already set up? On Windows, run **`.\jeb.cmd`** for the numbered task menu.
-Choose status, source blockers, saved review work, the isolated example or checks.
-Review selection uses numbers instead of copying long hashes.
+Already set up? Run **`.\jeb.cmd`** on Windows or **`./jeb.sh`** on Linux for
+the numbered task menu. Choose status, source blockers, saved review work, the
+isolated example or checks. Review selection uses numbers instead of copying
+long hashes.
 
 ```powershell
 .\jeb.cmd status
 .\jeb.cmd demo
 .\jeb.cmd --demo review
 .\jeb.cmd check
+```
+
+Linux equivalents:
+
+```sh
+./jeb.sh status
+./jeb.sh demo
+./jeb.sh --demo review
+./jeb.sh check
 ```
 
 See the [short terminal guide](docs/TERMINAL_WORKFLOW.md). The menu produces
@@ -213,15 +227,22 @@ py -3.13 -m venv .venv
 ```
 
 Using the venv executable directly avoids changing PowerShell execution policy.
-The equivalent Linux setup is:
+The equivalent Linux setup is (on Fedora KDE: install `nodejs`, `poppler-utils` for
+optional `pdftotext`, and `python3.13` via `sudo dnf install nodejs poppler-utils python3.13`
+if your system default `python3` is newer):
 
 ```sh
 python3.13 -m venv .venv
 .venv/bin/python -m pip install --require-hashes -r requirements.lock
 .venv/bin/python -m pip install --no-build-isolation --no-deps -e .
+./jeb.sh status
 .venv/bin/python -m jeb sources audit
 .venv/bin/python -m jeb demo
 ```
+
+On Fedora releases whose packaged Python 3.13 wheels are unavailable offline or when
+testing locally on a newer host Python, `--ignore-requires-python` is a local-only
+option while `pyproject.toml` and CI remain pinned to Python 3.13.x.
 
 `jeb` is also installed into the venv. The commands below use it as shorthand.
 The demo creates an isolated workspace at `dist/demo/` and can be rerun with

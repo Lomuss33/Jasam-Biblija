@@ -2,13 +2,15 @@ from __future__ import annotations
 
 import io
 import stat
+import tempfile
 import unittest
 import urllib.error
 import urllib.request
 import zipfile
-from unittest.mock import Mock
+from pathlib import Path
+from unittest.mock import Mock, patch
 
-from jeb.core import JebError, sha256
+from jeb.core import JebError, native_path, sha256
 from jeb.fetch import AllowlistedRedirect, archive_members, download, https_url
 
 URL = "https://example.invalid/fixture.txt"
@@ -68,26 +70,26 @@ class FetchTests(unittest.TestCase):
             self.get(opener=opener)
 
     def test_wrong_format_never_reaches_cache(self):
-        from unittest.mock import patch
-
         from jeb.fetch import fetch
 
-        project = Mock(synthetic=False)
-        project.path.return_value.exists.return_value = False
         lock = {
             "format": "jeb-transcript-v1",
             "sha256": "0" * 64,
             "size_bytes": 10,
             "download_url": URL,
         }
-        with (
-            patch("jeb.fetch.admitted", return_value=({"download_urls": [URL]}, lock)),
-            patch("jeb.fetch.download", return_value=b"wrong format"),
-            patch("jeb.fetch.atomic_write") as write,
-        ):
-            with self.assertRaisesRegex(JebError, "Wrong source format"):
-                fetch(project, "synthetic-http-test")
-            write.assert_not_called()
+        with tempfile.TemporaryDirectory() as temporary:
+            missing_cache = Path(temporary) / "raw.txt"
+            project = Mock(synthetic=False)
+            project.path.return_value = missing_cache
+            with (
+                patch("jeb.fetch.admitted", return_value=({"download_urls": [URL]}, lock)),
+                patch("jeb.fetch.download", return_value=b"wrong format"),
+                patch("jeb.fetch.atomic_write") as write,
+            ):
+                with self.assertRaisesRegex(JebError, "Wrong source format"):
+                    fetch(project, "synthetic-http-test")
+                write.assert_not_called()
 
     def test_short_and_oversized_stream(self):
         for payload in (b"x", PAYLOAD + b"more"):
@@ -152,3 +154,38 @@ class FetchTests(unittest.TestCase):
     def test_wrong_archive_format(self):
         with self.assertRaisesRegex(ValueError, "ZIP"):
             archive_members(b"not a zip")
+
+    def test_archive_rejects_empty_dot_names_and_corrupt_deflate_with_jeb_error(self):
+        for bad_name in ("", "."):
+            with self.subTest(name=bad_name), self.assertRaisesRegex(JebError, "Unsafe archive"):
+                archive_members(self.zip_bytes(name=bad_name))
+
+        payload = bytearray(self.zip_bytes(data=b"synthetic-deflate-payload-" * 20))
+        # Flip bytes inside the DEFLATE stream immediately after the local header + filename.
+        start = 30 + len("safe/file.txt")
+        payload[start] ^= 0xFF
+        payload[start + 1] ^= 0xFF
+        with self.assertRaisesRegex(JebError, "ZIP"):
+            archive_members(bytes(payload))
+
+    def test_fetch_uses_native_path_for_cache_lookup(self):
+        from jeb.fetch import fetch
+
+        lock = {
+            "format": "jeb-transcript-v1",
+            "sha256": "0" * 64,
+            "size_bytes": 10,
+            "download_url": URL,
+        }
+        with tempfile.TemporaryDirectory() as temporary:
+            missing_cache = Path(temporary) / "raw.txt"
+            project = Mock(synthetic=False)
+            project.path.return_value = missing_cache
+            with (
+                patch("jeb.fetch.admitted", return_value=({"download_urls": [URL]}, lock)),
+                patch("jeb.fetch.native_path", wraps=native_path) as wrapped,
+                patch("jeb.fetch.download", return_value=b"wrong format"),
+                self.assertRaisesRegex(JebError, "Wrong source format"),
+            ):
+                fetch(project, "synthetic-http-test")
+            wrapped.assert_called_once_with(missing_cache)

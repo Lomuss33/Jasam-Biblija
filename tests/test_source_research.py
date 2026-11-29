@@ -311,3 +311,9 @@ class SourceResearchTests(unittest.TestCase):
         )
         self.assertEqual(process.returncode, 2)
         self.assertNotIn("Traceback", process.stderr)
+
+    def test_case_variant_packet_directory_rejected_while_exact_case_stays_idempotent(self):
+        first = prepare(self.project, self.source, "research-case")
+        self.assertEqual(prepare(self.project, self.source, "research-case"), first)
+        with self.assertRaisesRegex(JebError, "different filename casing"):
+            prepare(self.project, self.source, "Research-Case")

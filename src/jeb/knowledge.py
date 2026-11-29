@@ -170,11 +170,17 @@ def validate_records(project: Project, books: dict, values: list[dict]) -> dict[
                 bool(record["evidence_ids"]),
                 "Nontrivial explanatory claim needs inspectable evidence",
             )
-        require(
-            not record["layer"] == "personal_reflection"
-            or record["evidence_category"] == "personal_reflection",
-            "Personal reflection mislabelled as evidence",
-        )
+        if record["layer"] in ("personal_reflection", "creative_adaptation"):
+            require(
+                record["record_type"] == "annotation"
+                and record["evidence_category"] == record["layer"],
+                "Personal reflection or creative adaptation mislabelled as evidence",
+            )
+        else:
+            require(
+                record["evidence_category"] not in ("personal_reflection", "creative_adaptation"),
+                "Explanatory layer cannot use personal reflection or creative adaptation evidence",
+            )
         for segment_id in record["depends_on"]:
             require(segment_id in known_segments, "Dangling annotation/alignment dependency")
         if record["review_state"] == "approved":
@@ -207,6 +213,7 @@ def validate_records(project: Project, books: dict, values: list[dict]) -> dict[
                 "Promoted knowledge needs exact support provenance",
             )
         records[record["record_id"]] = record
+    mappings = None
     for record in records.values():
         parent = record.get("provenance", {}).get("version_of")
         if parent is not None:
@@ -244,10 +251,11 @@ def validate_records(project: Project, books: dict, values: list[dict]) -> dict[
             )
         require(all(i in records for i in record["related_ids"]), "Dangling related record")
         if record["record_type"] == "entity" and record["selected_name_mapping_id"] is not None:
-            # Local import avoids a dependency cycle with packet validation.
-            from jeb.batch import names
+            if mappings is None:
+                # Local import avoids a dependency cycle with packet validation.
+                from jeb.batch import names
 
-            mappings = names(project)
+                mappings = names(project)
             mapping_id = record["selected_name_mapping_id"]
             require(
                 mapping_id in mappings and mappings[mapping_id]["status"] == "approved",
