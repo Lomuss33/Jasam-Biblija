@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import copy
 
-from jeb.batch import import_response, prepare, validate_response
+from jeb.batch import automatic_flags, import_response, prepare, validate_response
 from jeb.core import JebError, digest, read_json, write_json
 from jeb.export import export, reader
 from jeb.knowledge import validate_knowledge
@@ -117,6 +117,32 @@ class BatchTests(WorkspaceTest):
         response["items"][0].update(action="needs_review", proposed_text=None, change_class="D")
         _, items = validate_response(self.project, response)
         self.assertIn("meaning_sensitive", items[0]["flags"])
+
+    def test_protected_form_flag_catches_capitalized_forms_and_batch_id_case_variant(self):
+        self.assertIn(
+            "protected_form_changed",
+            automatic_flags(self.project, "Svjet je dosao.", "Svijet je dosao."),
+        )
+        self.assertIn(
+            "protected_form_changed",
+            automatic_flags(self.project, "Covik cita.", "Covjek cita."),
+        )
+        self.assertIn(
+            "protected_form_changed",
+            automatic_flags(self.project, "covik cita.", "Covik cita."),
+        )
+        self.assertNotIn(
+            "protected_form_changed",
+            automatic_flags(self.project, "Svjet i Vrjeme.", "Svjet i Vrjeme."),
+        )
+
+        first = prepare(self.project, self.source_id, "batch-case", "fixture", "modernize")
+        self.assertEqual(
+            prepare(self.project, self.source_id, "batch-case", "fixture", "modernize"),
+            first,
+        )
+        with self.assertRaisesRegex(JebError, "different filename casing"):
+            prepare(self.project, self.source_id, "Batch-Case", "fixture", "modernize")
 
 
 class ReviewAndExportTests(WorkspaceTest):
