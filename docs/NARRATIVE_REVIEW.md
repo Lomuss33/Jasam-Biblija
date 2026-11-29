@@ -3,7 +3,7 @@
 Export a readable inspection aid for one exact **imported** narrative response:
 
 ```powershell
-jeb --root dist/demo --synthetic knowledge narrative review export --packet-id fixture-narrative-v1 --response-sha256 14daac25578624d336fa2b0f004318bd662ee874f212d69b56e9cbdceaee6733 --output reports/narrative-review.md
+jeb --root dist/demo --synthetic knowledge narrative review export --packet-id fixture-narrative-v1 --response-sha256 77584e2a5636edfca49d06ce318dcfcb6e17cc1fc8840d93a4d107644c573d89 --output reports/narrative-review.md
 ```
 
 The command reads the immutable response in

@@ -66,6 +66,30 @@ class SourceCandidateTests(unittest.TestCase):
         with self.assertRaises(JebError):
             validate(path)
 
+    def test_rejects_url_whitespace_and_case_variant_batch_directories(self):
+        for bad_url in (
+            "https://example.invalid/catalogue\n",
+            "https://example.invalid/has space",
+        ):
+            bad = copy.deepcopy(self.batch())
+            bad["candidates"][0]["url"] = bad_url
+            path = self.root / "bad-url.json"
+            write_json(path, bad)
+            with self.subTest(bad_url=bad_url), self.assertRaises(JebError):
+                validate(path)
+
+        first = self.root / "first.json"
+        write_json(first, self.batch())
+        result = import_batch(self.project, first)
+        self.assertNotIn("\\", result["output"])
+
+        variant = copy.deepcopy(self.batch())
+        variant["batch_id"] = "Alexander-Search"
+        second = self.root / "variant.json"
+        write_json(second, variant)
+        with self.assertRaisesRegex(JebError, "different filename casing"):
+            import_batch(self.project, second)
+
 
 if __name__ == "__main__":
     unittest.main()

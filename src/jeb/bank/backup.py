@@ -161,9 +161,12 @@ def _manifest(archive: zipfile.ZipFile) -> tuple[dict, dict[str, zipfile.ZipInfo
 
 
 def _write_tree(path: Path, data: bytes) -> None:
+    # Ephemeral verification directory only; persistent backup/restore paths still fsync via storage.write_new.
     path = safe_path(path)
+    require(len(data) <= MAX_FILE_BYTES, "Snapshot file exceeds size limit")
     path.parent.mkdir(parents=True, exist_ok=True)
-    storage.write_new(path, data)
+    with path.open("xb") as stream:
+        stream.write(data)
 
 
 @contextmanager
@@ -280,11 +283,13 @@ def _cleanup_created(destination: Path, created: list[Path]) -> None:
             path.unlink(missing_ok=True)
 
 
-def restore(input_path: Path, destination: Path) -> dict:
+def restore(input_path: Path, destination: Path, *, check_state=None) -> dict:
     destination = safe_path(destination)
     require(not destination.exists(), "Restore destination already exists")
     require(destination.parent.is_dir(), "Restore parent directory must exist")
     with checked_backup(input_path) as (manifest, tree, state):
+        if check_state is not None:
+            check_state(state)
         created = []
         try:
             destination.mkdir(mode=0o700)  # Never replace even an empty directory.

@@ -4,13 +4,27 @@ from __future__ import annotations
 
 import string
 
-from jeb.core import Project, atomic_write, canonical, digest, file_id, native_path, require, sha256
+from jeb.core import (
+    Project,
+    atomic_write,
+    canonical,
+    digest,
+    file_id,
+    json_loads,
+    latin_tree,
+    native_path,
+    read_bytes,
+    require,
+    sha256,
+    validate_schema,
+)
 from jeb.corpus import load_corpus
 from jeb.knowledge import validate_knowledge
 from jeb.knowledge_packets import REFERENCES
 from jeb.narrative_packets import read_response, validate_response
 from jeb.review_assistance import fenced
 
+MAX_DECISIONS = 256 * 1024
 MAX_REPORT = 1024 * 1024
 BASES = {
     "source_narrative": "Source narration only; no independent historical corroboration.",
@@ -442,12 +456,16 @@ def report(project: Project, packet_id: str, response_sha256: str, output: str) 
 
 def validate_decisions(project: Project, path) -> dict:
     """Inspect submitted attestations without writing receipts or granting authority."""
-    from jeb.core import read_json, validate_schema
-
-    decision = read_json(path)
+    decision = json_loads(read_bytes(path, MAX_DECISIONS).decode("utf-8", errors="strict"))
     validate_schema("narrative-review-decisions", decision)
+    latin_tree(decision, "narrative review decisions")
+    file_id(decision["review_id"])
     packet, response = _staged(project, decision["packet_id"], decision["response_sha256"])
     require(decision["context_sha256"] == digest(packet), "Narrative decision context is stale")
+    require(
+        decision["reviewed_at"] >= response["tool"]["reported_at"],
+        "Narrative review predates the returned draft",
+    )
     require(decision["reviewer_id"].strip(), "Reviewer identity is blank")
     targets = {"node:" + n["node_id"]: digest(n) for n in response["nodes"]}
     targets.update(

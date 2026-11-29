@@ -461,9 +461,19 @@ class NarrativeDecisionTests(WorkspaceTest):
             lambda d: d["items"][0].update(target_sha256="0" * 64),
             lambda d: d["items"][0].update(checks=[]),
             lambda d: d.update(reviewer_id=" "),
+            lambda d: d.update(reviewer_id="\u0418van"),
+            lambda d: d["items"][0].update(rationale="Bad\u202econtrol"),
+            lambda d: d.update(review_id="CON"),
+            lambda d: d.update(reviewed_at="2026-10-30"),
         ):
             bad = copy.deepcopy(decision)
             mutate(bad)
             write_json(path, bad)
             with self.assertRaises(JebError):
                 narrative_review.validate_decisions(self.project, path)
+        with (
+            patch("jeb.narrative_review.MAX_DECISIONS", 32),
+            self.assertRaisesRegex(JebError, "exceeds"),
+        ):
+            write_json(path, decision)
+            narrative_review.validate_decisions(self.project, path)
