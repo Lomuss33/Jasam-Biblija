@@ -14,6 +14,7 @@ from unittest.mock import patch
 from jeb.core import JebError, atomic_write, canonical, digest, read_json, sha256
 from jeb.historical import build_registry, extract_artifact, load_layer
 from jeb.historical_pipeline import (
+    candidate_context,
     initialize,
     pipeline_status,
     step,
@@ -370,3 +371,142 @@ class HistoricalProjectionTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertTrue(json.loads(result.stdout)["projection_retained"])
         self.assertEqual(before, self.fingerprint())
+
+    def test_candidate_context_inspects_bounded_literal_unicode_window_via_cli(self):
+        self.begin()
+        raw = "SYNTHETIC\r\n😀 Žana vidi Luma kod vrpca. svjet vrjeme covik razumit.\r\n".encode()
+        with self.projected(raw):
+            step(self.workspace, synthetic=True)
+        cache_hash, cached = self.cached()
+        target = next(item for item in cached["candidates"] if item["surface"] == "Luma")
+        (self.inputs / "one.pdf").unlink()
+        before = self.fingerprint()
+
+        with patch("jeb.historical.pdf_projection", side_effect=AssertionError("No tool allowed")):
+            bounded = candidate_context(
+                self.workspace, cache_hash, target["id"], context_chars=8, synthetic=True
+            )
+        self.assertTrue(bounded["read_only"])
+        self.assertTrue(bounded["synthetic"])
+        self.assertFalse(bounded["releasable"])
+        self.assertTrue(bounded["proposal_only"])
+        self.assertFalse(bounded["authoritative"])
+        self.assertEqual(bounded["approvals_created"], 0)
+        self.assertEqual(bounded["decisions_created"], 0)
+        self.assertEqual(bounded["exact"], "Luma")
+        self.assertEqual(bounded["prefix"], "na vidi ")
+        self.assertEqual(bounded["suffix"], " kod vrp")
+        self.assertEqual(
+            bounded["prefix"] + bounded["exact"] + bounded["suffix"],
+            raw.decode()[bounded["context_start"] : bounded["context_end"]],
+        )
+        self.assertEqual(bounded["candidate"]["entity_type"], "unknown")
+        self.assertEqual(bounded["candidate"]["status"], "proposed")
+
+        zero = candidate_context(
+            self.workspace, cache_hash, target["id"], context_chars=0, synthetic=True
+        )
+        self.assertEqual((zero["prefix"], zero["exact"], zero["suffix"]), ("", "Luma", ""))
+
+        clamped = candidate_context(
+            self.workspace, cache_hash, target["id"], context_chars=200, synthetic=True
+        )
+        self.assertEqual(clamped["context_start"], 0)
+        self.assertEqual(clamped["context_end"], len(raw.decode()))
+        self.assertEqual(clamped["prefix"] + clamped["exact"] + clamped["suffix"], raw.decode())
+
+        for bad_id in ("", " ", f" {target['id']}", "x" * 201):
+            with self.assertRaises(JebError):
+                candidate_context(self.workspace, cache_hash, bad_id, synthetic=True)
+
+        cli = subprocess.run(
+            [
+                sys.executable,
+                "-B",
+                "-m",
+                "jeb",
+                "--synthetic",
+                "historical",
+                "candidate-context",
+                "--workspace",
+                str(self.workspace),
+                "--cache-sha256",
+                cache_hash,
+                "--candidate-id",
+                target["id"],
+                "--context-chars",
+                "12",
+            ],
+            cwd=self.base,
+            capture_output=True,
+            encoding="utf-8",
+            check=False,
+            timeout=20,
+        )
+        self.assertEqual(cli.returncode, 0, cli.stderr)
+        payload = json.loads(cli.stdout)
+        self.assertEqual(payload["exact"], "Luma")
+        self.assertEqual(payload["context_chars"], 12)
+        self.assertEqual(before, self.fingerprint())
+
+        missing = subprocess.run(
+            [
+                sys.executable,
+                "-B",
+                "-m",
+                "jeb",
+                "--synthetic",
+                "historical",
+                "candidate-context",
+                "--workspace",
+                str(self.workspace),
+                "--cache-sha256",
+                cache_hash,
+                "--candidate-id",
+                "entity-candidate-missing",
+            ],
+            cwd=self.base,
+            capture_output=True,
+            encoding="utf-8",
+            check=False,
+            timeout=20,
+        )
+        self.assertEqual(missing.returncode, 2)
+        self.assertEqual(json.loads(missing.stdout)["error"], "candidate_not_found")
+
+        for bad_window in (-1, 201):
+            with self.assertRaises(JebError):
+                candidate_context(
+                    self.workspace,
+                    cache_hash,
+                    target["id"],
+                    context_chars=bad_window,
+                    synthetic=True,
+                )
+        with self.assertRaises(JebError):
+            candidate_context(self.workspace, cache_hash, target["id"], synthetic=False)
+
+    def test_candidate_context_rejects_v1_and_tampered_projection_without_repair(self):
+        registry = self.begin()
+        with self.projected(b"SYNTHETIC\nLuma."):
+            legacy = extract_artifact(registry["artifacts"][0], self.inputs, synthetic=True)
+        with patch("jeb.historical_pipeline.extract_artifact", return_value=legacy):
+            step(self.workspace, synthetic=True)
+        v1_hash, v1_cached = self.cached()
+        v1_result = candidate_context(
+            self.workspace, v1_hash, v1_cached["candidates"][0]["id"], synthetic=True
+        )
+        self.assertEqual(v1_result["error"], "projection_not_retained")
+
+        with self.projected(b"SYNTHETIC\nLuma."):
+            step(self.workspace, synthetic=True, refresh=True)
+        v2_hash, v2_cached = self.cached()
+        blob = self.workspace / "projections" / f"{v2_cached['projection_file']['sha256']}.txt"
+        blob.write_bytes(b"TAMPERED!")
+        with (
+            patch("jeb.historical.pdf_projection", side_effect=AssertionError("No repair")),
+            self.assertRaises(JebError),
+        ):
+            candidate_context(
+                self.workspace, v2_hash, v2_cached["candidates"][0]["id"], synthetic=True
+            )

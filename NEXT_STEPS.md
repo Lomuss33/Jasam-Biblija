@@ -6,6 +6,22 @@ priorities below remain unchanged.
 
 # Current product priority — reading and research usability, 2026-11-19
 
+## Bounded John 9 exact-edition/source-readiness plan — 2026-11-28
+
+Completed the bounded readiness plan at
+`docs/sources/JOHN_9_SOURCE_READINESS_PLAN.md` strictly from existing repository
+evidence (`sources/registry.yaml`, `sources/lock.json`,
+`sources/assessments/crosswire-srkdijekav.json`, and existing `docs/sources/`
+research). It maps the five candidate witnesses/scans, the `DE` admission and
+lock gates, and the seven John 9 pilot destinations without inventing verses,
+altering rights/review gates, or expanding the five-book scope.
+
+**Next small task:** locate and record the exact NT leaf/printed-page numbers
+for `JHN 9` in the Pešta 1868 BFBS scan (`svetopismostaro00daniuoft`, after
+`n740.jpg`) and in Škarić `slog 10 (1861)` alongside the already-queued
+`JHN 1:1–5` check, keeping text uningested until `DE` exact-edition and
+component-rights review is completed.
+
 ## Changed-view and removed-passage draft recovery — 2026-11-20
 
 The documented next writing slice is implemented. A changed view or removed
@@ -217,7 +233,12 @@ and remain explicitly not-retained. An original PDF fixture exercises the real
 local adapter when available; failures, changed tools/inputs and old cache
 preservation have offline coverage. No real source was acquired or admitted.
 
-**Deferred supporting task:** add bounded read-only CLI inspection of one candidate from
+**Completed supporting task (2026-11-28):** `jeb --synthetic historical candidate-context`
+now provides bounded read-only CLI inspection of one candidate from a retained
+synthetic v2 projection without adding a raw-text HTTP route or automatic
+classification.
+
+**Earlier deferred supporting task:** add bounded read-only CLI inspection of one candidate from
 a retained synthetic projection, selected by exact cache hash and candidate ID.
 Show a small literal context with the existing Unicode offsets and explicit
 synthetic/proposal labels. Do not add a raw-text HTTP route, auto-classification,

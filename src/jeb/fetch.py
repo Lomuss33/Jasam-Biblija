@@ -10,9 +10,10 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import zipfile
+import zlib
 from pathlib import PurePosixPath
 
-from jeb.core import Project, atomic_write, read_bytes, require, sha256
+from jeb.core import JebError, Project, atomic_write, native_path, read_bytes, require, sha256
 from jeb.sources import admitted
 
 MAX_DOWNLOAD = 32 * 1024 * 1024
@@ -95,7 +96,8 @@ def download(
 
 def archive_members(payload: bytes, *, max_expanded: int = MAX_EXPANDED) -> dict[str, bytes]:
     require(len(payload) <= MAX_DOWNLOAD, "Archive download too large")
-    result = {}
+    result: dict[str, bytes] = {}
+    seen_folded: set[str] = set()
     total = 0
     try:
         with zipfile.ZipFile(io.BytesIO(payload)) as archive:
@@ -104,7 +106,8 @@ def archive_members(payload: bytes, *, max_expanded: int = MAX_EXPANDED) -> dict
                 name = member.filename
                 path = PurePosixPath(name)
                 require(
-                    not path.is_absolute()
+                    bool(path.parts)
+                    and not path.is_absolute()
                     and ".." not in path.parts
                     and "\\" not in name
                     and ":" not in name
@@ -132,9 +135,9 @@ def archive_members(payload: bytes, *, max_expanded: int = MAX_EXPANDED) -> dict
                     "Archive link/device forbidden",
                 )
                 require(not member.flag_bits & 1, "Encrypted archive unsupported")
-                require(
-                    name.casefold() not in {n.casefold() for n in result}, "Duplicate archive path"
-                )
+                folded = name.casefold()
+                require(folded not in seen_folded, "Duplicate archive path")
+                seen_folded.add(folded)
                 total += member.file_size
                 require(total <= max_expanded, "Expanded archive size exceeded")
                 if member.is_dir():
@@ -143,8 +146,8 @@ def archive_members(payload: bytes, *, max_expanded: int = MAX_EXPANDED) -> dict
                     data = stream.read(min(member.file_size, max_expanded) + 1)
                 require(len(data) == member.file_size, "Archive member size mismatch")
                 result[name] = data
-    except (zipfile.BadZipFile, RuntimeError, NotImplementedError) as exc:
-        raise ValueError(f"Invalid/unsupported ZIP: {exc}") from exc
+    except (zipfile.BadZipFile, zlib.error, EOFError, RuntimeError, NotImplementedError) as exc:
+        raise JebError(f"Invalid/unsupported ZIP: {exc}") from exc
     # Validate everything before the caller writes anything. No extractall() or filesystem paths.
     return result
 
@@ -157,7 +160,7 @@ def fetch(project: Project, source_id: str) -> dict:
     )
     require(lock["format"] == "jeb-transcript-v1", "No audited adapter for this source format")
     path = project.path(f"data/raw/{source_id}/{lock['sha256']}.txt")
-    if path.exists():
+    if native_path(path).exists():
         data = read_bytes(path, MAX_DOWNLOAD)
         require(
             len(data) == lock["size_bytes"] and sha256(data) == lock["sha256"],

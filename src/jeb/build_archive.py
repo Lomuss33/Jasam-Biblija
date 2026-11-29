@@ -190,10 +190,10 @@ def _proposal_history(project: Project) -> None:
         )
 
 
-def _materialize(directory: Path, payloads: dict[str, bytes]) -> None:
+def _materialize(directory: Path, payloads: dict[str, bytes], *, sync: bool = True) -> None:
     directory.mkdir(parents=True, exist_ok=False)
     for name, payload in sorted(payloads.items()):
-        atomic_write(inside(directory, name), payload, replace=False)
+        atomic_write(inside(directory, name), payload, replace=False, sync=sync)
 
 
 def _rebuild(directory: Path, source_id: str, synthetic: bool) -> tuple[Project, dict]:
@@ -282,8 +282,10 @@ def _read(path: Path, synthetic: bool) -> tuple[dict, dict[str, bytes], str]:
     return manifest, members, sha256(payload)
 
 
-def _validate_contents(directory: Path, manifest: dict, members: dict) -> tuple[Project, dict]:
-    _materialize(directory, members)
+def _validate_contents(
+    directory: Path, manifest: dict, members: dict, *, sync: bool = True
+) -> tuple[Project, dict]:
+    _materialize(directory, members, sync=sync)
     project, identity = _rebuild(
         directory, manifest["source_id"], manifest["corpus_kind"] == "synthetic"
     )
@@ -315,7 +317,7 @@ def create(project: Project, source_id: str, archive_id: str, output: str) -> di
         prefix="jeb-archive-", dir=native_path(Path(tempfile.gettempdir()))
     ) as temporary:
         stage = Path(temporary) / "workspace"
-        _materialize(stage, members)
+        _materialize(stage, members, sync=False)
         rebuilt, identity = _rebuild(stage, source_id, project.synthetic)
         require(
             identity["reader_sha256"] == expected_reader,
@@ -367,7 +369,7 @@ def validate(path: Path, *, synthetic: bool = False) -> dict:
     with tempfile.TemporaryDirectory(
         prefix="jeb-validate-", dir=native_path(Path(tempfile.gettempdir()))
     ) as temporary:
-        _validate_contents(Path(temporary) / "workspace", manifest, members)
+        _validate_contents(Path(temporary) / "workspace", manifest, members, sync=False)
     return {
         "valid": True,
         "archive_sha256": identity,

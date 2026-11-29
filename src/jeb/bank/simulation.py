@@ -8,7 +8,7 @@ import shutil
 from pathlib import Path
 from uuid import uuid4
 
-from jeb.core import atomic_write, canonical, digest, require, sha256, validate_schema
+from jeb.core import atomic_write, canonical, digest, native_path, require, sha256, validate_schema
 
 from . import decision, storage
 from .validation import safe_path, validate_bank
@@ -18,6 +18,7 @@ def simulate(root: Path, plan_path: Path, decision_path: Path, *, synthetic: boo
     """Create an isolated, marked synthetic target after binding checks."""
     require(synthetic, "Synthetic simulation requires explicit opt-in")
     root = safe_path(root)
+    storage.layout(root)
     with storage.writer_lock(root):
         check = decision.validate(root, plan_path, decision_path)
         require(
@@ -28,22 +29,24 @@ def simulate(root: Path, plan_path: Path, decision_path: Path, *, synthetic: boo
         require(
             "synthetic" in target.name.casefold(), "Synthetic target name must include synthetic"
         )
-        require(not target.exists(), "Synthetic target already exists")
+        require(not native_path(target).exists(), "Synthetic target already exists")
         state = storage.read_managed(root)
         require(
             state["workspace"]["schema_version"] == "2.0",
             "Simulation requires managed format 2.0",
         )
         staging = safe_path(target.parent / f".{target.name}.staging-{uuid4()}")
-        target.parent.mkdir(parents=True, exist_ok=True)
+        native_path(target.parent).mkdir(parents=True, exist_ok=True)
+        suffix = " [SYNTHETIC MIGRATION]"
+        base_title = state["workspace"]["title"][: 500 - len(suffix)].rstrip()
         try:
-            staging.mkdir()
-            (staging / "snapshots").mkdir()
-            (staging / "staging").mkdir()
+            native_path(staging).mkdir()
+            native_path(staging / "snapshots").mkdir()
+            native_path(staging / "staging").mkdir()
             target_workspace = {
                 **state["workspace"],
                 "schema_version": "3.0",
-                "title": f"{state['workspace']['title']} [SYNTHETIC MIGRATION]",
+                "title": f"{base_title}{suffix}",
             }
             validate_schema("bank-workspace-v3", target_workspace)
             atomic_write(staging / "workspace.json", canonical(target_workspace), replace=False)
@@ -90,13 +93,12 @@ def simulate(root: Path, plan_path: Path, decision_path: Path, *, synthetic: boo
                 }
             require(previous_head is not None, "Synthetic source has no committed HEAD")
             atomic_write(staging / "HEAD.json", canonical(previous_head), replace=False)
-            validate_bank(staging)
-            os.rename(staging, target)
+            summary = validate_bank(staging)
+            os.rename(native_path(staging), native_path(target))
         except Exception:
-            if staging.exists():
-                shutil.rmtree(staging)
+            if native_path(staging).exists():
+                shutil.rmtree(native_path(staging))
             raise
-    summary = validate_bank(target)
     return {
         "synthetic": True,
         "releasable": False,

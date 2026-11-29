@@ -8,6 +8,7 @@ import os
 import re
 import tempfile
 import unicodedata
+from functools import lru_cache
 from importlib.resources import files
 from pathlib import Path
 from typing import Any
@@ -48,7 +49,8 @@ def json_loads(text: str) -> Any:
 
 
 class UniqueLoader(yaml.SafeLoader):
-    pass
+    def fetch_alias(self):
+        raise JebError("YAML aliases are unsupported")
 
 
 def yaml_mapping(loader: UniqueLoader, node: yaml.MappingNode) -> dict:
@@ -87,10 +89,6 @@ def read_yaml(path: Path) -> Any:
     # Reject aliases, including cyclic or exponentially expanding YAML documents.
     text = read_bytes(path).decode("utf-8", errors="strict")
     try:
-        require(
-            not any(isinstance(t, yaml.tokens.AliasToken) for t in yaml.scan(text)),
-            "YAML aliases are unsupported",
-        )
         return yaml.load(text, Loader=UniqueLoader)
     except yaml.YAMLError as exc:
         raise JebError(f"Invalid YAML in {path}: {exc}") from exc
@@ -110,7 +108,7 @@ def digest(data: Any) -> str:
     return sha256(canonical(data))
 
 
-def atomic_write(path: Path, data: bytes, *, replace: bool = True) -> None:
+def atomic_write(path: Path, data: bytes, *, replace: bool = True, sync: bool = True) -> None:
     path = native_path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     require(not path.is_symlink(), f"Refusing symlink output: {path}")
@@ -122,15 +120,16 @@ def atomic_write(path: Path, data: bytes, *, replace: bool = True) -> None:
     try:
         with os.fdopen(handle, "wb") as stream:
             stream.write(data)
-            stream.flush()
-            os.fsync(stream.fileno())
+            if sync:
+                stream.flush()
+                os.fsync(stream.fileno())
         os.replace(temporary, path)
     finally:
         Path(temporary).unlink(missing_ok=True)
 
 
-def write_json(path: Path, data: Any, *, replace: bool = True) -> None:
-    atomic_write(path, canonical(data), replace=replace)
+def write_json(path: Path, data: Any, *, replace: bool = True, sync: bool = True) -> None:
+    atomic_write(path, canonical(data), replace=replace, sync=sync)
 
 
 def inside(root: Path, relative: str | Path) -> Path:
@@ -184,12 +183,28 @@ def file_id(value: str) -> str:
     return value
 
 
+_NON_PRINTABLE_ASCII = re.compile(r"[^\x20-\x7e\n\t\r]")
+
+
+@lru_cache(maxsize=4096)
+def _non_ascii_status(char: str) -> tuple[bool, bool]:
+    """Return `(is_disallowed_control, is_non_latin_letter)` for one character."""
+    category = unicodedata.category(char)
+    return (
+        category.startswith("C") and char not in "\n\t\r",
+        category.startswith("L") and "LATIN" not in unicodedata.name(char, ""),
+    )
+
+
 def latin(text: str, context: str = "authored text") -> None:
-    for char in text:
-        category = unicodedata.category(char)
-        require(not category.startswith("C") or char in "\n\t\r", f"Control character in {context}")
+    if _NON_PRINTABLE_ASCII.search(text) is None:
+        return
+    for match in _NON_PRINTABLE_ASCII.finditer(text):
+        char = match.group(0)
+        is_control, is_non_latin = _non_ascii_status(char)
+        require(not is_control, f"Control character in {context}")
         require(
-            not category.startswith("L") or "LATIN" in unicodedata.name(char, ""),
+            not is_non_latin,
             f"Unsupported display-script character U+{ord(char):04X} in {context}",
         )
 
@@ -206,11 +221,18 @@ def latin_tree(value: Any, context: str = "authored metadata") -> None:
             latin_tree(item, context)
 
 
-def validate_schema(name: str, value: Any) -> None:
+@lru_cache(maxsize=None)
+def _schema_validator(name: str) -> Draft202012Validator:
+    """Load and compile one packaged schema once per process."""
     schema = json_loads(files("jeb").joinpath(f"schemas/{name}.json").read_text("utf-8"))
+    return Draft202012Validator(schema, format_checker=FormatChecker())
+
+
+def validate_schema(name: str, value: Any) -> None:
+    validator = _schema_validator(name)
     try:
         errors = sorted(
-            Draft202012Validator(schema, format_checker=FormatChecker()).iter_errors(value),
+            validator.iter_errors(value),
             key=lambda e: str(list(e.absolute_path)),
         )
     except RecursionError as exc:
