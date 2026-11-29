@@ -1,3 +1,18 @@
+## Reading-dev validation error surfacing, UNC launcher, CSS focus, and script mkdir (#31) — 2026-11-28
+
+Updated `web/reading-dev.mjs` (`prepareReadingWorkspace`) to inspect non-zero exit `stdout` JSON so corrupted/mismatched `dist/reading-desk-demo` workspaces surface `"Existing reading workspace failed validation; it has been preserved."` instead of generic `execFile` failure text; updated `start-reading-demo.cmd` to use `pushd "%~dp0"` / `popd` (handling UNC paths cleanly) and check Node `>= 22`; added `select:focus-visible` and `-120px` offscreen `.skip` offset to `web/style.css`; ensured recursive parent directory creation before `writeFile` in `library/research/acquire-samkhya.mjs` and `library/research/acquire-batch-08.mjs`; and added unit tests in `web/reading-dev.test.mjs`.
+
+Checks on `fix/issue-31-launcher-css-reading-dev`:
+
+- `node --check web/reading-dev.mjs web/reading-dev.test.mjs library/research/acquire-samkhya.mjs library/research/acquire-batch-08.mjs` -> exit `0`
+- `node --test web/reading-dev.test.mjs` -> `2/2` passed (`251.857794ms`)
+- `npm run test:web` -> `17/17` passed (`5406.64927ms`)
+- `.venv/bin/python -m ruff check src tests` -> `All checks passed!`
+- `.venv/bin/python -m ruff format --check src tests` -> `75 files already formatted`
+- `.venv/bin/python -m jeb validate --stage schemas` -> `{"valid_schemas": 62}`
+- `.venv/bin/python -m unittest discover -s tests -v` -> `Ran 439 tests in 146.009s`, `OK (skipped=7)` (Windows-specific tests skipped on Linux)
+- `git diff --check` -> exit `0`
+
 ## Creative-adaptation boundary, blank historical filters, long paths, and web bridges (#27) — 2026-11-28
 
 Merged `main` (`6247c54`, PR `#10`) and placed `test_visible_escapes_non_bmp_and_saved_work_ignores_research_for_limit` at the bottom of `WorkbenchTests` in `tests/test_workbench.py` to avoid hunk overlap with PR `#12`.

@@ -1,5 +1,5 @@
 // Only the two public downloads linked by Srednji put; never run by the viewer.
-import {readFile,writeFile} from 'node:fs/promises';
+import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 if (!process.argv.includes('--private')) throw new Error('Explicit --private required');
 const receiptPath = new URL('batch-08-acquisition.json', import.meta.url);
@@ -24,7 +24,9 @@ for (const [id, driveId] of [
     }
     const payload = Buffer.concat(chunks);
     if (payload.subarray(0, 5).toString() !== '%PDF-') throw new Error('Non-PDF response; no login or confirmation bypass');
-    await writeFile(new URL('../../' + file, import.meta.url), payload, {flag: 'wx'});
+    const targetFile = new URL('../../' + file, import.meta.url);
+    await mkdir(new URL('.', targetFile), {recursive: true});
+    await writeFile(targetFile, payload, {flag: 'wx'});
     receipts.push({id, source_url, file, bytes, sha256: createHash('sha256').update(payload).digest('hex'),
       status: 'downloaded_for_inspection', purpose: 'private_evidence_pending_edition_and_notice_check',
       retrieved_on: '2026-11-15', corpus_admitted: false, publication_cleared: false});
