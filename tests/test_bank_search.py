@@ -48,6 +48,46 @@ class BankSearchTest(unittest.TestCase):
         with self.assertRaises(JebError):
             search.search(self.root, " ")
 
+    def test_search_ignores_dict_repr_handles_quotes_folds_diacritics_and_validates_bounds(self):
+        storage.save_record(
+            self.root,
+            {
+                "kind": "source",
+                "title": 'Đakovo "c\u030citat"',
+                "data": {
+                    "source_type": "document",
+                    "creator": "Probni autor",
+                    "translator": None,
+                    "edition": "Drugo izdanje",
+                    "url": None,
+                    "accessed_at": None,
+                    "limitations": 'He said "don\'t" leave',
+                },
+                "visibility": "private",
+                "processing_state": "inbox",
+            },
+            "test",
+            "tool",
+            "Dodaj testni zapis",
+        )
+        for non_value in ("source_type", "limitations", "None", "{'", "translator"):
+            with self.subTest(non_value=non_value):
+                self.assertEqual(search.search(self.root, non_value)["results"], [])
+
+        self.assertEqual(len(search.search(self.root, "don't")["results"]), 1)
+        self.assertEqual(len(search.search(self.root, "sinteticki")["results"]), 1)
+        self.assertEqual(len(search.search(self.root, "SINTETIC\u030cKI")["results"]), 1)
+        self.assertEqual(len(search.search(self.root, "dakovo")["results"]), 1)
+        self.assertEqual(len(search.search(self.root, "citat")["results"]), 1)
+        self.assertEqual(len(search.search(self.root, "probni", limit=1)["results"]), 1)
+
+        for bad in (None, 123, "a" * 501):
+            with self.subTest(bad=bad), self.assertRaises(JebError):
+                search.search(self.root, bad)  # type: ignore[arg-type]
+        for bad_limit in (0, 501, True):
+            with self.subTest(bad_limit=bad_limit), self.assertRaises(JebError):
+                search.search(self.root, "svjet", limit=bad_limit)  # type: ignore[arg-type]
+
 
 if __name__ == "__main__":
     unittest.main()

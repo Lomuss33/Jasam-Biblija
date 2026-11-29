@@ -6,7 +6,7 @@ import subprocess
 import sys
 from unittest.mock import patch
 
-from jeb.core import JebError, Project, digest, read_json, read_yaml, write_json
+from jeb.core import JebError, Project, digest, native_path, read_json, read_yaml, write_json
 from jeb.corpus import rebuild
 from jeb.source_assessment import CHECKS, historical_gaps, inspect_source, load_assessment
 from jeb.sources import admitted, audit
@@ -222,3 +222,13 @@ class SourceAssessmentTests(WorkspaceTest):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertFalse(json.loads(result.stdout)["admitted"])
         self.assertEqual((REPO / "sources/registry.yaml").read_bytes(), before)
+
+    def test_audit_uses_native_path_and_rejects_orphan_assessment(self):
+        with patch("jeb.sources.native_path", wraps=native_path) as wrapped:
+            summary = audit(self.project)
+        self.assertEqual(summary["admitted_count"], 1)
+        wrapped.assert_called_once_with(self.project.path("sources/assessments"))
+
+        write_json(self.project.path("sources/assessments/orphan-source.json"), {})
+        with self.assertRaisesRegex(JebError, "Orphan source assessment"):
+            audit(self.project)

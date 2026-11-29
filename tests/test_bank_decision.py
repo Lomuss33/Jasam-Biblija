@@ -5,7 +5,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from jeb.bank import decision, migration, storage
-from jeb.core import JebError, atomic_write, canonical, sha256
+from jeb.core import JebError, atomic_write, canonical, json_loads, sha256
 
 
 class BankDecisionTest(unittest.TestCase):
@@ -64,6 +64,19 @@ class BankDecisionTest(unittest.TestCase):
         self.target.mkdir()
         with self.assertRaises(JebError):
             decision.validate(self.root, self.plan_path, self._write_decision(self._decision()))
+
+    def test_blank_target_and_forged_plan_counts_fail_closed(self):
+        blank = self._decision(target_path="   ")
+        with self.assertRaises(JebError):
+            decision.validate(self.root, self.plan_path, self._write_decision(blank))
+
+        tampered = json_loads(self.plan_path.read_bytes().decode("utf-8"))
+        tampered["counts"]["blocked"] = 1
+        tampered_path = self.base / "tampered-plan.json"
+        atomic_write(tampered_path, canonical(tampered), replace=False)
+        forged = self._decision(plan_sha256=sha256(tampered_path.read_bytes()))
+        with self.assertRaises(JebError):
+            decision.validate(self.root, tampered_path, self._write_decision(forged))
 
 
 if __name__ == "__main__":

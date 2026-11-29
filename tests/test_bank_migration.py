@@ -4,7 +4,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from jeb.bank import migration, storage
-from jeb.core import JebError, json_loads
+from jeb.core import JebError, atomic_write, canonical, json_loads
 
 
 class BankMigrationTest(unittest.TestCase):
@@ -107,6 +107,24 @@ class BankMigrationTest(unittest.TestCase):
         self.assertIsNone(row["target_record_id"])
         self.assertEqual(row["target_revision_ids"], [])
         self.assertEqual(report["counts"]["blocked"], 1)
+
+    def test_verify_plan_rejects_invalid_json_with_jeb_error_and_forged_counts(self):
+        with self.assertRaises(JebError):
+            migration.write_plan(self.root, Path("   "))
+
+        bad_json = Path(self.temp.name) / "bad-plan.json"
+        atomic_write(bad_json, b"{invalid", replace=False)
+        with self.assertRaises(JebError):
+            migration.verify_plan(self.root, bad_json)
+
+        valid_path = Path(self.temp.name) / "good-plan.json"
+        migration.write_plan(self.root, valid_path)
+        forged = json_loads(valid_path.read_bytes().decode("utf-8"))
+        forged["counts"]["copy"] = 999
+        forged_path = Path(self.temp.name) / "forged-plan.json"
+        atomic_write(forged_path, canonical(forged), replace=False)
+        with self.assertRaisesRegex(JebError, "counts"):
+            migration.verify_plan(self.root, forged_path)
 
 
 if __name__ == "__main__":

@@ -99,7 +99,10 @@ def read_receipts(project: Project) -> dict[str, dict]:
                 path.parent.name == key and path.stem == digest(receipt),
                 "Knowledge review receipt filename/hash mismatch",
             )
-            require(key not in receipts, "Duplicate knowledge review ID")
+            require(
+                key.casefold() not in {used.casefold() for used in receipts},
+                "Knowledge review ID already used, including a filename case variant",
+            )
             receipts[key] = receipt
     review_heads(receipts)
     return receipts
@@ -241,7 +244,18 @@ def validate_decisions(project: Project, value: dict) -> dict:
     file_id(value["review_id"])
     existing = read_receipts(project)
     require(
-        value["review_id"] not in existing, "Knowledge review ID already used; preserve history"
+        value["review_id"].casefold() not in {used.casefold() for used in existing},
+        "Knowledge review ID already used; preserve history",
+    )
+    parent = native_path(project.path("data/knowledge-reviews"))
+    require(
+        not parent.exists()
+        or not any(
+            entry.name.casefold() == value["review_id"].casefold()
+            and entry.name != value["review_id"]
+            for entry in parent.iterdir()
+        ),
+        "Existing knowledge review directory has different filename casing; use its exact spelling",
     )
     packet, response, known = _staged(project, value["packet_id"], value["response_sha256"])
     receipt = {

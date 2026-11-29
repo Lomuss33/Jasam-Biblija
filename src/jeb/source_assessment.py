@@ -2,7 +2,16 @@
 
 from __future__ import annotations
 
-from jeb.core import Project, digest, file_id, latin_tree, read_json, require, validate_schema
+from jeb.core import (
+    Project,
+    digest,
+    file_id,
+    latin_tree,
+    native_path,
+    read_json,
+    require,
+    validate_schema,
+)
 
 CHECKS = (
     "exact_edition",
@@ -15,7 +24,7 @@ CHECKS = (
 
 def load_assessment(project: Project, source: dict) -> dict | None:
     path = project.path(f"sources/assessments/{file_id(source['source_id'])}.json")
-    if not path.exists():
+    if not native_path(path).exists():
         return None
     value = read_json(path)
     validate_schema("source-assessment", value)
@@ -25,8 +34,9 @@ def load_assessment(project: Project, source: dict) -> dict | None:
         value["source_record_sha256"] == digest(source),
         "Source assessment is stale; re-evaluate after registry changes",
     )
-    ids = [e["evidence_id"] for e in value["evidence"]]
-    require(len(ids) == len(set(ids)), "Duplicate source-assessment evidence ID")
+    id_list = [e["evidence_id"] for e in value["evidence"]]
+    ids = set(id_list)
+    require(len(id_list) == len(ids), "Duplicate source-assessment evidence ID")
     for name in CHECKS:
         check = value["checks"][name]
         require(
